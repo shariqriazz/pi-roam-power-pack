@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "powerpack.compaction",
+	"version": "0.1.0",
+	"title": "Smart compaction",
+	"description": "Structured six-section context checkpoints with identifier verification, file tracking, and per-workspace compaction thresholds.",
+	"icon": "compress",
+	"default": "on"
+}

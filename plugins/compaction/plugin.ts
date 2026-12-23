@@ -1,0 +1,5 @@
+// Plugin identity for powerpack.compaction.
+
+import { plugin } from "@earendil-works/pi-roam/v1";
+
+export const compactionPlugin = plugin("powerpack.compaction");

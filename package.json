@@ -1,0 +1,83 @@
+{
+	"name": "pi-roam-power-pack",
+	"version": "0.1.0",
+	"description": "Power-user plugin suite for Pi Roam: web fetch, Firecrawl search and scraping, live task lists, smart compaction, media understanding, and Fusion subagent orchestration.",
+	"license": "MIT",
+	"type": "module",
+	"keywords": [
+		"pi-roam-plugin",
+		"pi-roam",
+		"pi",
+		"ai-agent",
+		"web-fetch",
+		"firecrawl",
+		"web-search",
+		"task-list",
+		"smart-compaction",
+		"media-understanding",
+		"fusion",
+		"subagents"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/shariqriazz/pi-roam-power-pack.git"
+	},
+	"homepage": "https://github.com/shariqriazz/pi-roam-power-pack#readme",
+	"bugs": {
+		"url": "https://github.com/shariqriazz/pi-roam-power-pack/issues"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"chord": {
+		"plugins": [
+			"plugins/*"
+		]
+	},
+	"exports": {
+		"./webfetch/contract": "./plugins/webfetch/contract.ts",
+		"./firecrawl/contract": "./plugins/firecrawl/contract.ts",
+		"./tasks/contract": "./plugins/tasks/contract.ts",
+		"./tasks/contract.web": "./plugins/tasks/contract.web.ts",
+		"./compaction/contract": "./plugins/compaction/contract.ts",
+		"./media/contract": "./plugins/media/contract.ts",
+		"./fusion/contract": "./plugins/fusion/contract.ts"
+	},
+	"files": [
+		"plugins",
+		"!plugins/*/test",
+		"shared",
+		"docs",
+		"LICENSE",
+		"README.md",
+		"CHANGELOG.md"
+	],
+	"scripts": {
+		"format": "bunx biome check --write .",
+		"check": "bunx tsc -p . && bunx biome check --error-on-warnings . && bunx pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/*.test.ts\"",
+		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"plugins/*/test/*.test.tsx\"",
+		"validate": "bun run check && bun run test && bun run test:page",
+		"pack:inspect": "npm pack --dry-run",
+		"prepublishOnly": "bun run validate"
+	},
+	"dependencies": {
+		"node-html-parser": "9.0.22"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.3.5",
+		"@earendil-works/pi-roam": "1.11.0",
+		"@testing-library/dom": "10.4.2",
+		"@testing-library/user-event": "14.6.14",
+		"@types/node": "22.19.19",
+		"jsdom": "31.0.1",
+		"typescript": "7.1.1-rc"
+	}
+}
