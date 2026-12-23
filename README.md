@@ -6,7 +6,7 @@ Every plugin is independently toggleable from Pi Roam's **Plugins** page or `pi-
 
 ## Install
 
-Install from npm on a running Pi:
+Install from npm on a Pi Roam instance with `npm` available (Node/CLI installs):
 
 ```bash
 pi-roam plugin install npm:pi-roam-power-pack
@@ -18,7 +18,7 @@ Or install directly from GitHub:
 pi-roam plugin install git:https://github.com/shariqriazz/pi-roam-power-pack
 ```
 
-You can also add `npm:pi-roam-power-pack` from **Plugins → Add plugin** in the Pi Roam web or desktop UI.
+**Pi Roam desktop app note:** the desktop app's bundled Node runtime does not ship `npm` yet, so `npm:pi-roam-power-pack` will report `"npm isn't available to this Pi"`. Use `git:https://github.com/shariqriazz/pi-roam-power-pack` (when `git` and `npm` are on your `PATH`), or clone locally, run `npm install --ignore-scripts`, and add the cloned folder path in **Plugins → Add plugin** (⌘K → **Plugins**).
 
 ## Included plugins
 
