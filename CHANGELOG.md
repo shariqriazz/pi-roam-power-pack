@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1]
+
+- Lower `@earendil-works/pi-roam` peer dependency from `^1.11.0` to `^1.10.0` so plugins install cleanly on Pi Roam `1.10.x` desktop app releases as well as `1.11.x`.
+
 ## [0.1.0]
 
 Initial release of `pi-roam-power-pack` for Pi Roam `>=1.11.0`, shipping six modular plugins:

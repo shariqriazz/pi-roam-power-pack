@@ -1,6 +1,6 @@
 # Architecture
 
-`pi-roam-power-pack` is a multi-plugin Pi Roam repository (`package.json#chord.plugins = ["plugins/*"]`) targeting `@earendil-works/pi-roam` `^1.11.0`. Each folder under `plugins/` is discovered, built, reloaded, and toggled independently by Chord.
+`pi-roam-power-pack` is a multi-plugin Pi Roam repository (`package.json#chord.plugins = ["plugins/*"]`) targeting `@earendil-works/pi-roam` `^1.10.0`. Each folder under `plugins/` is discovered, built, reloaded, and toggled independently by Chord.
 
 ## Repository layout
 

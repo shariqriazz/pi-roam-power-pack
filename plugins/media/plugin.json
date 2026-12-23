@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "powerpack.media",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"title": "Media understanding",
 	"description": "Image region zoom with view caps, helper-model image questions, and video and audio analysis using Roam's configured providers.",
 	"icon": "image",
