@@ -53,12 +53,12 @@ pi-roam plugin remove npm:pi-roam-power-pack
 
 ## Development
 
-Requires Node `>=26.15.1` (for Pi Roam's CLI and test harness) and Bun:
+Requires Node `>=26.15.1`:
 
 ```bash
-bun install --ignore-scripts
-bun run validate
-bun run pack:inspect
+npm install --ignore-scripts
+npm run validate
+npm run pack:inspect
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for package structure and host boundaries, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for testing and release procedures.

@@ -57,13 +57,13 @@
 		"CHANGELOG.md"
 	],
 	"scripts": {
-		"format": "bunx biome check --write .",
-		"check": "bunx tsc -p . && bunx biome check --error-on-warnings . && bunx pi-roam plugin check .",
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/*.test.ts\"",
 		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"plugins/*/test/*.test.tsx\"",
-		"validate": "bun run check && bun run test && bun run test:page",
+		"validate": "npm run check && npm test && npm run test:page",
 		"pack:inspect": "npm pack --dry-run",
-		"prepublishOnly": "bun run validate"
+		"prepublishOnly": "npm run validate"
 	},
 	"dependencies": {
 		"node-html-parser": "9.0.22"

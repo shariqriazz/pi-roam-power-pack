@@ -4,13 +4,13 @@ Multi-plugin repository for Pi Roam (`pi-roam-power-pack`), published on npm as 
 
 ## Commands
 
-- `bun install --ignore-scripts` — install dependencies (Node `>=26.15.1` + Bun `>=1.2`).
-- `bun run format` — apply Biome formatting and lint fixes.
-- `bun run check` — run `tsc -p .`, `biome check --error-on-warnings .`, and `pi-roam plugin check .`.
-- `bun run test` — run server and logic tests on Node under `@earendil-works/pi-roam/v1/testing/register`.
-- `bun run test:page` — run page stand-ins UI tests (`plugins/*/test/*.test.tsx`) on Node.
-- `bun run validate` — full check + server tests + page tests.
-- `bun run pack:inspect` — preview the published npm tarball (`npm pack --dry-run`).
+- `npm install --ignore-scripts` — install dependencies (Node `>=26.15.1` + npm `>=11`).
+- `npm run format` — apply Biome formatting and lint fixes.
+- `npm run check` — run `tsc -p .`, `biome check --error-on-warnings .`, and `pi-roam plugin check .`.
+- `npm test` — run server and logic tests under `@earendil-works/pi-roam/v1/testing/register`.
+- `npm run test:page` — run page stand-ins UI tests (`plugins/*/test/*.test.tsx`).
+- `npm run validate` — full check + server tests + page tests.
+- `npm run pack:inspect` — preview the published npm tarball (`npm pack --dry-run`).
 
 ## Plugin boundaries and invariants
 

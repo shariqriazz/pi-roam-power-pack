@@ -2,23 +2,23 @@
 
 ## Prerequisites
 
-- Node.js `>=26.15.1` (required by `@earendil-works/pi-roam` CLI and `node:test` harnesses)
-- Bun `>=1.2` (dependency install and script runner)
+- Node.js `>=26.15.1`
+- npm `>=11`
 
 ## Setup and daily loop
 
 ```bash
-bun install --ignore-scripts
-bun run format
-bun run check
-bun run test
-bun run test:page
+npm install --ignore-scripts
+npm run format
+npm run check
+npm test
+npm run test:page
 ```
 
-- `bun run check` runs TypeScript (`tsc -p .` extending `@earendil-works/pi-roam/tsconfig.plugin.json`), Biome (`biome check --error-on-warnings .` extending `@earendil-works/pi-roam/biome.plugin.json`), and `pi-roam plugin check .`.
-- `bun run test` runs server and logic tests on Node under `@earendil-works/pi-roam/v1/testing/register` (`kindServer`, pure helpers, HTTP client, and git worktree tests).
-- `bun run test:page` runs page stand-ins UI tests (`plugins/*/test/*.test.tsx`) on Node under `@earendil-works/pi-roam/v1/testing/page`.
-- `bun run validate` runs all three gates in sequence.
+- `npm run check` runs TypeScript (`tsc -p .` extending `@earendil-works/pi-roam/tsconfig.plugin.json`), Biome (`biome check --error-on-warnings .` extending `@earendil-works/pi-roam/biome.plugin.json`), and `pi-roam plugin check .`.
+- `npm test` runs server and logic tests under `@earendil-works/pi-roam/v1/testing/register` (`kindServer`, pure helpers, HTTP client, and git worktree tests).
+- `npm run test:page` runs page stand-ins UI tests (`plugins/*/test/*.test.tsx`) under `@earendil-works/pi-roam/v1/testing/page`.
+- `npm run validate` runs all three gates in sequence.
 
 ## Testing against a local Pi Roam instance
 
@@ -45,7 +45,7 @@ pi-roam apply
 
 1. Bump `version` in root `package.json` and every `plugins/*/plugin.json` to the same semver version.
 2. Add a `## [<version>]` section to root `CHANGELOG.md` and each updated `plugins/*/CHANGELOG.md`.
-3. Run `bun run validate && bun run pack:inspect` to verify tests and tarball contents.
+3. Run `npm run validate && npm run pack:inspect` to verify tests and tarball contents.
 4. Push to `main`. The GitHub Actions publish workflow (`.github/workflows/publish.yml`) validates the repository and publishes to npm with OIDC provenance whenever the version in `package.json` is not yet published.
 
 To configure npm Trusted Publishing (OIDC) on npmjs.com: open package settings for `pi-roam-power-pack` → **Trusted Publisher** → select **GitHub Actions**, enter owner `shariqriazz`, repository `pi-roam-power-pack`, workflow filename `publish.yml`, and save.
