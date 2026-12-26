@@ -27,6 +27,7 @@ import {
 	type HarnessTool,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { modelChoiceKey } from "../../shared/model.ts";
 import { waitSettled } from "../../shared/switch-guard.ts";
 import {
 	BUILTIN_PROFILES,
@@ -73,8 +74,7 @@ function renderFusionPrompt(tiers: TierConfig, disabled: readonly FusionSwitch[]
 }
 
 function tierKey(t: TierConfig): string {
-	const fmt = (c: TierConfig[keyof TierConfig]) => (c === null ? "" : `${c.provider}/${c.model}:${c.thinking}`);
-	return `${fmt(t.light)}|${fmt(t.medium)}|${fmt(t.heavy)}`;
+	return `${modelChoiceKey(t.light)}|${modelChoiceKey(t.medium)}|${modelChoiceKey(t.heavy)}`;
 }
 
 export default defineFacet((_host, self) => {

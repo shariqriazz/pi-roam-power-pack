@@ -23,9 +23,9 @@ import {
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { LimitRow, ManageRow } from "@earendil-works/pi-roam/v1/web/harness";
-import { type CardCall, type ToolCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { type ToolCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
-import { readCardArg } from "../../shared/card.ts";
+import { readCardDetails, readCardSubjectOrArg } from "../../shared/card.ts";
 import { toggleDisabled } from "../../shared/switches.ts";
 import {
 	DEFAULT_SEARCH_LIMIT,
@@ -310,36 +310,14 @@ function FirecrawlSettingsBody({ held, readOnly }: ThingSettingsProps<typeof Fir
 	);
 }
 
-function readSubjectOrArg(call: CardCall, key: string): string | undefined {
-	if (call.subject !== undefined && call.subject !== null && typeof call.subject[key] === "string") {
-		return call.subject[key];
-	}
-	return readCardArg(call, key);
-}
-
 function readSearchDetails(call: ToolCall): string | undefined {
-	if (
-		call.details === undefined ||
-		call.details === null ||
-		typeof call.details !== "object" ||
-		Array.isArray(call.details)
-	) {
-		return undefined;
-	}
-	const details = call.details as Record<string, unknown>;
-	return typeof details.total === "number" ? `${details.total} hits` : undefined;
+	const details = readCardDetails(call);
+	return details !== undefined && typeof details.total === "number" ? `${details.total} hits` : undefined;
 }
 
 function readScrapeDetails(call: ToolCall): string | undefined {
-	if (
-		call.details === undefined ||
-		call.details === null ||
-		typeof call.details !== "object" ||
-		Array.isArray(call.details)
-	) {
-		return undefined;
-	}
-	const details = call.details as Record<string, unknown>;
+	const details = readCardDetails(call);
+	if (details === undefined) return undefined;
 	const parts: string[] = [];
 	if (typeof details.statusCode === "number") parts.push(`HTTP ${details.statusCode}`);
 	if (typeof details.title === "string" && details.title !== "") parts.push(details.title);
@@ -359,13 +337,13 @@ export default defineFacet((_host, self) => {
 
 	toolCard(self, agentTool(FirecrawlToolsKind.name, "search"), {
 		describe: (call) => {
-			const query = readSubjectOrArg(call, "query");
+			const query = readCardSubjectOrArg(call, "query");
 			return query === undefined
 				? { kind: "search", verb: messages.message("cardSearchFallback") }
 				: { kind: "search", verb: messages.message("cardSearched", query), object: query };
 		},
 		running: (call) => {
-			const query = readSubjectOrArg(call, "query");
+			const query = readCardSubjectOrArg(call, "query");
 			return query === undefined
 				? { kind: "search", verb: messages.message("cardSearchingFallback") }
 				: { kind: "search", verb: messages.message("cardSearching", query), object: query };
@@ -376,13 +354,13 @@ export default defineFacet((_host, self) => {
 
 	toolCard(self, agentTool(FirecrawlToolsKind.name, "scrape"), {
 		describe: (call) => {
-			const url = readSubjectOrArg(call, "url");
+			const url = readCardSubjectOrArg(call, "url");
 			return url === undefined
 				? { kind: "read", verb: messages.message("cardScrapeFallback") }
 				: { kind: "read", verb: messages.message("cardScraped", url), object: url };
 		},
 		running: (call) => {
-			const url = readSubjectOrArg(call, "url");
+			const url = readCardSubjectOrArg(call, "url");
 			return url === undefined
 				? { kind: "read", verb: messages.message("cardScrapingFallback") }
 				: { kind: "read", verb: messages.message("cardScraping", url), object: url };
@@ -393,13 +371,13 @@ export default defineFacet((_host, self) => {
 
 	toolCard(self, agentTool(FirecrawlToolsKind.name, "dev-search"), {
 		describe: (call) => {
-			const query = readSubjectOrArg(call, "query");
+			const query = readCardSubjectOrArg(call, "query");
 			return query === undefined
 				? { kind: "search", verb: messages.message("cardDevSearchFallback") }
 				: { kind: "search", verb: messages.message("cardDevSearched", query), object: query };
 		},
 		running: (call) => {
-			const query = readSubjectOrArg(call, "query");
+			const query = readCardSubjectOrArg(call, "query");
 			return query === undefined
 				? { kind: "search", verb: messages.message("cardDevSearchingFallback") }
 				: { kind: "search", verb: messages.message("cardDevSearching", query), object: query };

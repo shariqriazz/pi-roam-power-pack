@@ -17,6 +17,7 @@ const MAX_REPAIR_TRANSCRIPT_CHARS = 40_000;
 const PATH_REGEX = /(?:^|[\s`"'(])((?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,10})(?=$|[\s`"'),:;])/g;
 const TICKET_REGEX = /\b([A-Z]{2,8}-\d{1,6})\b/g;
 const URL_REGEX = /\b(https?:\/\/[^\s"'<>)]{4,120})\b/g;
+// Standards/encoding prefixes that look like `TICKET_REGEX` (`[A-Z]{2,8}-\d+`) but aren't real ticket IDs.
 const NOISY_TOKEN_PREFIXES = ["UTF-", "SHA-", "ISO-", "HTTP-", "TLS-", "ES-", "MD-", "AES-", "RSA-", "RFC-"];
 
 type ExtractedBlock = {

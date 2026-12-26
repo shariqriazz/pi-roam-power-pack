@@ -74,6 +74,7 @@ async function requestJson(
 	const url = `${normalizeBaseUrl(options.apiUrl)}${path}`;
 	const response = await doFetch(url, {
 		method,
+		// Never follow redirects on authenticated calls so Bearer keys cannot leak to another host.
 		redirect: "error",
 		headers: {
 			...(body === undefined ? {} : { "Content-Type": "application/json" }),

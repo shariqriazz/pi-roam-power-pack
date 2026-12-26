@@ -75,7 +75,10 @@ const APPLIES: Readonly<Record<GivenAnswer, Static<typeof Applies>>> = {
 };
 const THING_FROM = `\`thing\` from ${agentTool(Workspace.name, "things")}({ kind: "${agentKind(FirecrawlToolsKind.name)}" }) or a make's answer`;
 
-/** Finds the nearest thing (starting from `nearest`, falling back to ancestors on the same `apiUrl`) that has a key. */
+/**
+ * Finds the nearest thing with an API key, walking up ancestors only on the same `apiUrl`
+ * so overriding the endpoint in a child workspace never forwards an ancestor key to a different host.
+ */
 function findKeyHolder(things: readonly Held[], nearest: Held): Held | undefined {
 	const nearestUse = withTicks(nearest.ref, "use");
 	if (nearestUse === undefined) return undefined;

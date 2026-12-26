@@ -4,6 +4,7 @@ import { defineFacet, withTicks } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { type Api, CompactionTask, hook, type Model } from "@earendil-works/pi-roam/v1/worker";
 import { againWhen, HarnessSettings, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import { modelChoiceKey } from "../../shared/model.ts";
 import {
 	appendDeterministicMetadata,
 	buildCheckpointPrompt,
@@ -36,6 +37,7 @@ function resolveSummaryModel(
 function readCleanAssistantText(
 	content: readonly { readonly type: string; readonly text?: string }[],
 ): string | undefined {
+	// Reject tool-calling replies; compaction must produce plain summary text only.
 	if (content.some((part) => part.type === "toolCall")) return undefined;
 	const text = content
 		.filter(
@@ -49,11 +51,7 @@ function readCleanAssistantText(
 }
 
 function configKey(cfg: CompactionConfig): string {
-	const modelKey =
-		cfg.customModel === null
-			? ""
-			: `${cfg.customModel.provider}/${cfg.customModel.model}:${cfg.customModel.thinking}`;
-	return `${cfg.enabled}:${cfg.autoEnabled}:${cfg.reserveTokens}:${cfg.keepRecentTokens}:${cfg.backgroundTokens}:${modelKey}`;
+	return `${cfg.enabled}:${cfg.autoEnabled}:${cfg.reserveTokens}:${cfg.keepRecentTokens}:${cfg.backgroundTokens}:${modelChoiceKey(cfg.customModel)}`;
 }
 
 export default defineFacet((_host, self) => {

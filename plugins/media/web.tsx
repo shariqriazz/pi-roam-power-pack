@@ -21,9 +21,9 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { LimitRow } from "@earendil-works/pi-roam/v1/web/harness";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { type CardCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
-import { readCardArg } from "../../shared/card.ts";
+import { readCardSubjectOrArg } from "../../shared/card.ts";
 import { toggleDisabled } from "../../shared/switches.ts";
 import { FIRST_MEDIA, MEDIA_TOOLS, type MediaState, type MediaTool, MediaToolsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -302,13 +302,6 @@ function MediaSettings({ workspace, held, readOnly }: ThingSettingsProps<typeof 
 	);
 }
 
-function readPath(call: CardCall): string | undefined {
-	if (call.subject !== undefined && call.subject !== null && typeof call.subject.path === "string") {
-		return call.subject.path;
-	}
-	return readCardArg(call, "path");
-}
-
 export default defineFacet((_host, self) => {
 	thingPage(self, MediaToolsKind, {
 		title: messages.message("kindTitle"),
@@ -328,7 +321,7 @@ export default defineFacet((_host, self) => {
 	] as const) {
 		toolCard(self, agentTool(MediaToolsKind.name, verb), {
 			describe: (call) => {
-				const path = readPath(call);
+				const path = readCardSubjectOrArg(call, "path");
 				return path === undefined
 					? { kind: "read", verb: messages.message("cardFallback") }
 					: { kind: "read", verb: messages.message(key, path), object: path };

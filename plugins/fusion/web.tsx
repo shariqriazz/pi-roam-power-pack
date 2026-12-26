@@ -20,9 +20,9 @@ import {
 	useWatch,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { type CardCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
-import { readCardArg } from "../../shared/card.ts";
+import { readCardSubjectOrArg } from "../../shared/card.ts";
 import { toggleDisabled } from "../../shared/switches.ts";
 import { FIRST_FUSION, FUSION_TOOLS, FusionConfigKind, type FusionState, type FusionTool } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -251,13 +251,6 @@ function FusionSettings({ workspace, held, readOnly }: ThingSettingsProps<typeof
 	);
 }
 
-function readSubjectOrArg(call: CardCall, key: string): string | undefined {
-	if (call.subject !== undefined && call.subject !== null && typeof call.subject[key] === "string") {
-		return call.subject[key];
-	}
-	return readCardArg(call, key);
-}
-
 export default defineFacet((_host, self) => {
 	thingPage(self, FusionConfigKind, {
 		title: messages.message("kindTitle"),
@@ -274,7 +267,7 @@ export default defineFacet((_host, self) => {
 	});
 	toolCard(self, agentTool(FusionConfigKind.name, "resolve-profile"), {
 		describe: (call) => {
-			const profile = readSubjectOrArg(call, "profile");
+			const profile = readCardSubjectOrArg(call, "profile");
 			return profile === undefined
 				? { kind: "read", verb: messages.message("cardResolveProfileFallback") }
 				: { kind: "read", verb: messages.message("cardResolveProfile", profile), object: profile };
@@ -282,7 +275,7 @@ export default defineFacet((_host, self) => {
 	});
 	toolCard(self, agentTool(FusionConfigKind.name, "worktree-create"), {
 		describe: (call) => {
-			const name = readSubjectOrArg(call, "name") ?? "worktree";
+			const name = readCardSubjectOrArg(call, "name") ?? "worktree";
 			return { kind: "command", verb: messages.message("cardWorktreeCreate", name), object: name };
 		},
 	});

@@ -1,21 +1,18 @@
 // Server facet for powerpack.fusion: stores Fusion mode, tier mappings, and tool switches.
 
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { cloneModelChoice } from "../../shared/model.ts";
 import { inKindOrder, toggleDisabled } from "../../shared/switches.ts";
 import { FIRST_FUSION, FUSION_SWITCHES, FusionConfigKind, FusionState, type FusionSwitch } from "./contract.ts";
 import { fusionPlugin } from "./plugin.ts";
 
+// Value name `"state"` stays distinct from kind name `"config"` to avoid duplicate Chord service registration.
 const ConfigValue = fusionPlugin.thingValue(FusionConfigKind, "state", {
 	version: 1,
 	schema: FusionState,
 	empty: FIRST_FUSION,
 });
-
-function cloneModel(choice: ModelChoice | null): ModelChoice | null {
-	return choice === null ? null : { provider: choice.provider, model: choice.model, thinking: choice.thinking };
-}
 
 export default defineFacet((host) => {
 	thingServer(host, FusionConfigKind, {
@@ -35,9 +32,9 @@ export default defineFacet((host) => {
 							disabled,
 							fusionEnabled: current.fusionEnabled,
 							tiers: {
-								light: cloneModel(current.tiers.light),
-								medium: cloneModel(current.tiers.medium),
-								heavy: cloneModel(current.tiers.heavy),
+								light: cloneModelChoice(current.tiers.light),
+								medium: cloneModelChoice(current.tiers.medium),
+								heavy: cloneModelChoice(current.tiers.heavy),
 							},
 						};
 					}, ctx);
@@ -51,9 +48,10 @@ export default defineFacet((host) => {
 							disabled: [...current.disabled],
 							fusionEnabled: fusionEnabled ?? current.fusionEnabled,
 							tiers: {
-								light: light === undefined ? cloneModel(current.tiers.light) : cloneModel(light),
-								medium: medium === undefined ? cloneModel(current.tiers.medium) : cloneModel(medium),
-								heavy: heavy === undefined ? cloneModel(current.tiers.heavy) : cloneModel(heavy),
+								light: light === undefined ? cloneModelChoice(current.tiers.light) : cloneModelChoice(light),
+								medium:
+									medium === undefined ? cloneModelChoice(current.tiers.medium) : cloneModelChoice(medium),
+								heavy: heavy === undefined ? cloneModelChoice(current.tiers.heavy) : cloneModelChoice(heavy),
 							},
 						};
 						return result;
@@ -69,9 +67,9 @@ export default defineFacet((host) => {
 					disabled: inKindOrder(input.disabled, FUSION_SWITCHES),
 					fusionEnabled: input.fusionEnabled ?? false,
 					tiers: {
-						light: cloneModel(input.tiers?.light ?? null),
-						medium: cloneModel(input.tiers?.medium ?? null),
-						heavy: cloneModel(input.tiers?.heavy ?? null),
+						light: cloneModelChoice(input.tiers?.light ?? null),
+						medium: cloneModelChoice(input.tiers?.medium ?? null),
+						heavy: cloneModelChoice(input.tiers?.heavy ?? null),
 					},
 				},
 				ctx,

@@ -473,6 +473,7 @@ export async function fetchUrl(options: FetchOptions): Promise<FetchResult> {
 
 	const timeoutSignal = AbortSignal.timeout(options.timeoutSeconds * 1000);
 	const signal = options.signal === undefined ? timeoutSignal : AbortSignal.any([options.signal, timeoutSignal]);
+	// Per-request cookie jar scoped to this redirect chain only; never persisted across calls.
 	const cookies: CookieJar = new Map();
 	const userAgent = options.userAgent?.trim() || DEFAULT_USER_AGENT;
 

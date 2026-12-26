@@ -187,6 +187,7 @@ function renderTable(table: HTMLElement, baseUrl: string, depth: number): string
 		if (cells.length > 0) rows.push(cells);
 	}
 	if (rows.length === 0) return "";
+	// Loop instead of `Math.max(...rows.map(...))` to avoid argument-list stack overflow on large tables.
 	let width = 0;
 	for (const row of rows) {
 		if (row.length > width) width = row.length;
@@ -224,6 +225,7 @@ export function htmlToMarkdown(html: string, baseUrl: string): string {
 	const root = parse(html, { comment: false });
 	const main = root.querySelector("main");
 	const articles = main === null ? root.querySelectorAll("article") : [];
+	// Fall back to <body> when multiple <article> elements exist so index/blog pages don't drop posts.
 	const target = main ?? (articles.length === 1 ? articles[0] : undefined) ?? root.querySelector("body") ?? root;
 	const raw = renderNode(target, baseUrl, 0, 0);
 	return raw

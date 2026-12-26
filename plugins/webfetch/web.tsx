@@ -21,9 +21,9 @@ import {
 	useWatch,
 } from "@earendil-works/pi-roam/v1/web";
 import { LimitRow, ManageRow } from "@earendil-works/pi-roam/v1/web/harness";
-import { type CardCall, type ToolCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { type ToolCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
-import { readCardArg } from "../../shared/card.ts";
+import { readCardDetails, readCardSubjectOrArg } from "../../shared/card.ts";
 import { toggleDisabled } from "../../shared/switches.ts";
 import { FIRST_WEBFETCH, type WebFetchState, WebFetchToolsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -38,23 +38,9 @@ const MAX_BYTES_PRESETS = [
 ] as const;
 const READ = ["disabled", "allowPrivate", "timeoutSeconds", "maxBytes"] as const;
 
-function readUrl(call: CardCall): string | undefined {
-	if (call.subject !== undefined && call.subject !== null && typeof call.subject.url === "string") {
-		return call.subject.url;
-	}
-	return readCardArg(call, "url");
-}
-
 function readDetails(call: ToolCall): string | undefined {
-	if (
-		call.details === undefined ||
-		call.details === null ||
-		typeof call.details !== "object" ||
-		Array.isArray(call.details)
-	) {
-		return undefined;
-	}
-	const details = call.details as Record<string, unknown>;
+	const details = readCardDetails(call);
+	if (details === undefined) return undefined;
 	const parts: string[] = [];
 	if (typeof details.status === "number") parts.push(`HTTP ${details.status}`);
 	if (typeof details.format === "string") parts.push(details.format);
@@ -249,13 +235,13 @@ export default defineFacet((_host, self) => {
 
 	toolCard(self, agentTool(WebFetchToolsKind.name, "fetch"), {
 		describe: (call) => {
-			const url = readUrl(call);
+			const url = readCardSubjectOrArg(call, "url");
 			return url === undefined
 				? { kind: "read", verb: messages.message("cardFetchFallback") }
 				: { kind: "read", verb: messages.message("cardFetched", url), object: url };
 		},
 		running: (call) => {
-			const url = readUrl(call);
+			const url = readCardSubjectOrArg(call, "url");
 			return url === undefined
 				? { kind: "read", verb: messages.message("cardFetchingFallback") }
 				: { kind: "read", verb: messages.message("cardFetching", url), object: url };

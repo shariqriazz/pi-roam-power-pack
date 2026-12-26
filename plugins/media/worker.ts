@@ -24,6 +24,7 @@ import {
 	type HarnessTool,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { modelChoiceKey } from "../../shared/model.ts";
 import { waitSettled } from "../../shared/switch-guard.ts";
 import { MEDIA_SWITCHES, type MediaTool, type MediaToolsId, MediaToolsKind } from "./contract.ts";
 import { type CropRegion, mimeForKind, validateRegion } from "./formats.ts";
@@ -160,12 +161,9 @@ async function resolveHelperModel(
 	);
 }
 
+// Only Google Gemini adapters forward arbitrary inline `video/*` and `audio/*` MIME attachments.
 function supportsInlineNonImage(model: Model<Api>): boolean {
 	return model.api.startsWith("google-");
-}
-
-function modelChoiceKey(choice: ModelChoice | null): string {
-	return choice === null ? "" : `${choice.provider}/${choice.model}:${choice.thinking}`;
 }
 
 export default defineFacet((_host, self) => {
@@ -251,6 +249,7 @@ export default defineFacet((_host, self) => {
 									type: "text",
 									text: `${question}\n\n[${kind === "video" ? "Video" : "Audio"} attachment: ${path} (${mimeType}, ${bytes.byteLength} bytes)]`,
 								},
+								// Pi's message union types inline binary attachments on `type: "image"`; Gemini forwards `mimeType` verbatim.
 								{ type: "image", data: rawBase64, mimeType } as never,
 							],
 						},

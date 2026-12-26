@@ -1,8 +1,8 @@
 // Server facet for powerpack.compaction: stores per-workspace compaction policy in a thingValue.
 
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { cloneModelChoice } from "../../shared/model.ts";
 import {
 	CompactionConfig,
 	CompactionSettingsKind,
@@ -13,15 +13,12 @@ import {
 } from "./contract.ts";
 import { compactionPlugin } from "./plugin.ts";
 
+// Value name `"config"` stays distinct from kind name `"settings"` to avoid duplicate Chord service registration.
 const ConfigValue = compactionPlugin.thingValue(CompactionSettingsKind, "config", {
 	version: 1,
 	schema: CompactionConfig,
 	empty: FIRST_COMPACTION,
 });
-
-function cloneModel(choice: ModelChoice | null): ModelChoice | null {
-	return choice === null ? null : { provider: choice.provider, model: choice.model, thinking: choice.thinking };
-}
 
 export default defineFacet((host) => {
 	thingServer(host, CompactionSettingsKind, {
@@ -35,8 +32,8 @@ export default defineFacet((host) => {
 					await config.update((current) => {
 						const nextModel =
 							changes.customModel === undefined
-								? cloneModel(current.customModel)
-								: cloneModel(changes.customModel);
+								? cloneModelChoice(current.customModel)
+								: cloneModelChoice(changes.customModel);
 						result = {
 							enabled: changes.enabled ?? current.enabled,
 							autoEnabled: changes.autoEnabled ?? current.autoEnabled,
@@ -60,7 +57,7 @@ export default defineFacet((host) => {
 					reserveTokens: input.reserveTokens ?? DEFAULT_RESERVE_TOKENS,
 					keepRecentTokens: input.keepRecentTokens ?? DEFAULT_KEEP_RECENT_TOKENS,
 					backgroundTokens: input.backgroundTokens ?? DEFAULT_BACKGROUND_TOKENS,
-					customModel: cloneModel(input.customModel ?? null),
+					customModel: cloneModelChoice(input.customModel ?? null),
 				},
 				ctx,
 			);

@@ -50,6 +50,7 @@ const SettingsValue = firecrawlPlugin.thingValue(FirecrawlToolsKind, "settings",
 	empty: EMPTY_STATE,
 });
 
+/** Validates a plain http(s) base URL, rejecting embedded credentials, query strings, and fragments. */
 function validateApiUrl(raw: string): string {
 	const trimmed = raw.trim().replace(/\/+$/, "");
 	let parsed: URL;
