@@ -22,12 +22,18 @@ import {
 import { LimitRow } from "@earendil-works/pi-roam/v1/web/harness";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useState } from "react";
-import { type CompactionConfig, CompactionSettingsKind, FIRST_COMPACTION } from "./contract.ts";
+import {
+	type CompactionConfig,
+	CompactionSettingsKind,
+	DEFAULT_USER_MESSAGE_TOKENS,
+	FIRST_COMPACTION,
+} from "./contract.ts";
 import { messages } from "./messages.ts";
 
 const RESERVE_PRESETS = [4_096, 8_192, 16_384, 32_768, 65_536] as const;
 const KEEP_RECENT_PRESETS = [8_000, 16_000, 20_000, 40_000, 60_000] as const;
 const BACKGROUND_PRESETS = [0, 16_384, 32_768, 65_536] as const;
+const USER_MESSAGES_PRESETS = [0, 3_000, 6_000, 12_000] as const;
 const READ = ["config"] as const;
 
 function CompactionMake({ overrides, ...props }: MakeProps<Partial<CompactionConfig>>) {
@@ -104,6 +110,14 @@ function MakeForm({
 					pending={blocked}
 					presets={BACKGROUND_PRESETS}
 					value={fields.backgroundTokens}
+				/>
+				<LimitRow
+					format={(n) => t("tokens", n)}
+					label={t("userMessagesLabel")}
+					onPick={blocked ? undefined : (maxUserMessageTokens) => setFields({ ...fields, maxUserMessageTokens })}
+					pending={blocked}
+					presets={USER_MESSAGES_PRESETS}
+					value={fields.maxUserMessageTokens ?? DEFAULT_USER_MESSAGE_TOKENS}
 				/>
 				<ModelPicker
 					addProvidersAt={workspace}
@@ -199,6 +213,18 @@ function CompactionSettings({ workspace, held, readOnly }: ThingSettingsProps<ty
 					pending={limitAction.pending}
 					presets={BACKGROUND_PRESETS}
 					value={config.backgroundTokens}
+				/>
+				<LimitRow
+					format={(n) => t("tokens", n)}
+					label={t("userMessagesLabel")}
+					onPick={
+						edit === undefined
+							? undefined
+							: (maxUserMessageTokens) => limitAction.run((ctx) => edit.configure({ maxUserMessageTokens }, ctx))
+					}
+					pending={limitAction.pending}
+					presets={USER_MESSAGES_PRESETS}
+					value={config.maxUserMessageTokens ?? DEFAULT_USER_MESSAGE_TOKENS}
 				/>
 				<ModelPicker
 					addProvidersAt={workspace}

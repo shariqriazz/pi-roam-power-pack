@@ -9,6 +9,7 @@ import {
 	DEFAULT_BACKGROUND_TOKENS,
 	DEFAULT_KEEP_RECENT_TOKENS,
 	DEFAULT_RESERVE_TOKENS,
+	DEFAULT_USER_MESSAGE_TOKENS,
 	FIRST_COMPACTION,
 } from "./contract.ts";
 import { compactionPlugin } from "./plugin.ts";
@@ -40,6 +41,8 @@ export default defineFacet((host) => {
 							reserveTokens: changes.reserveTokens ?? current.reserveTokens,
 							keepRecentTokens: changes.keepRecentTokens ?? current.keepRecentTokens,
 							backgroundTokens: changes.backgroundTokens ?? current.backgroundTokens,
+							maxUserMessageTokens:
+								changes.maxUserMessageTokens ?? current.maxUserMessageTokens ?? DEFAULT_USER_MESSAGE_TOKENS,
 							customModel: nextModel,
 						};
 						return result;
@@ -57,6 +60,7 @@ export default defineFacet((host) => {
 					reserveTokens: input.reserveTokens ?? DEFAULT_RESERVE_TOKENS,
 					keepRecentTokens: input.keepRecentTokens ?? DEFAULT_KEEP_RECENT_TOKENS,
 					backgroundTokens: input.backgroundTokens ?? DEFAULT_BACKGROUND_TOKENS,
+					maxUserMessageTokens: input.maxUserMessageTokens ?? DEFAULT_USER_MESSAGE_TOKENS,
 					customModel: cloneModelChoice(input.customModel ?? null),
 				},
 				ctx,

@@ -34,6 +34,7 @@ import {
 	FUSION_SWITCHES,
 	type FusionConfigId,
 	FusionConfigKind,
+	FusionStrategy,
 	type FusionSwitch,
 	type FusionTool,
 	type TierConfig,
@@ -52,13 +53,32 @@ function formatTierChoice(choice: TierConfig[keyof TierConfig]): string {
 	return choice === null ? "(inherit)" : `${choice.model} (${choice.thinking})`;
 }
 
-function renderFusionPrompt(tiers: TierConfig, disabled: readonly FusionSwitch[]): string {
+/** Short, cache-stable lead guidance determined solely by strategy, tiers, and enabled tools. */
+export function renderFusionPrompt(
+	strategy: FusionStrategy,
+	tiers: TierConfig,
+	disabled: readonly FusionSwitch[],
+): string {
 	const hasProfiles = !disabled.includes("profiles");
 	const hasWorktrees = !disabled.includes("worktrees");
+	const strategyLines =
+		strategy === "cascade"
+			? [
+					"Fusion orchestration mode (cascade strategy) is enabled for this workspace. You are the lead and own the result:",
+					"- Investigate, design, implement, and test in this warm session; a child starts cold and re-reads what you know.",
+					"- Use `sidekick` for a self-contained part that can run in parallel while you work on another, or when stuck after two failed fixes for the same problem (pass the evidence and what you ruled out).",
+					"- Before reporting a change that is large, risky, or has requirements your checks don't cover, run `reviewer` once with the user's request quoted and the diff; confirm findings yourself before acting, fix real defects in one batch, and skip review for small or fully tested changes.",
+				]
+			: [
+					"Fusion orchestration mode (delegate strategy) is enabled for this workspace. You are the lead and own intent, design, security, and final approval:",
+					"- Once the design is settled, hand the whole implementation and its narrow checks to `sidekick` in one go; keep trivial edits and live diagnosis yourself.",
+					"- For a large or risky change, run `reviewer` once with the user's request quoted and the diff; confirm findings yourself before acting.",
+				];
 	const lines = [
-		"Fusion orchestration mode is enabled for this workspace. Delegate scoped work using Pi Roam's native `pi__subagents__tools__spawn` paired with Fusion profiles:",
+		...strategyLines,
+		"- Author and verify anything where a wrong result looks plausible instead of failing (metrics, data analysis, shared queries, evaluation/scoring logic); a child may gather evidence.",
 		`- Tiers: light=${formatTierChoice(tiers.light)}, medium=${formatTierChoice(tiers.medium)}, heavy=${formatTierChoice(tiers.heavy)}`,
-		"- Profiles: `sidekick` (medium, primary edits + narrow checks), `explore` (medium, read-only tracing), `reviewer` (medium, read-only diff review), `worker` (light, mechanical edits/docs), `verifier` (light, builds/tests), `general-purpose` (heavy, complex debugging).",
+		"- Profiles: `sidekick` (medium, edits + narrow checks), `explore` (medium, read-only tracing), `reviewer` (medium, read-only requirement/defect review), `worker` (light, mechanical edits/docs), `verifier` (light, builds/tests), `general-purpose` (heavy, complex debugging).",
 	];
 	if (hasProfiles) {
 		lines.push(
@@ -89,6 +109,7 @@ export default defineFacet((_host, self) => {
 
 		const disabled = use.disabled.value;
 		const fusionEnabled = use.fusionEnabled.value;
+		const strategy = use.strategy.value;
 		const tiers = use.tiers.value;
 
 		const candidates: readonly { readonly switchName: FusionTool; readonly tool: CodeModeTool }[] = [
@@ -96,10 +117,11 @@ export default defineFacet((_host, self) => {
 				switchName: "profiles",
 				tool: defineTool({
 					name: PROFILES_TOOL,
-					description: "Lists Fusion mode state, configured model tiers, and all role profiles.",
+					description: "Lists Fusion mode state, active strategy, configured model tiers, and all role profiles.",
 					parameters: obj({}),
 					structuredOutputSchema: obj({
 						fusionEnabled: bool(),
+						strategy: FusionStrategy,
 						tiers: obj({
 							light: union([ModelChoice, nul()]),
 							medium: union([ModelChoice, nul()]),
@@ -120,6 +142,7 @@ export default defineFacet((_host, self) => {
 					execute: async () =>
 						answered({
 							fusionEnabled,
+							strategy,
 							tiers,
 							profiles: BUILTIN_PROFILES.map((p) => ({
 								name: p.name,
@@ -264,7 +287,7 @@ export default defineFacet((_host, self) => {
 			}));
 
 		const promptSection = section("powerpack-fusion", () =>
-			fusionEnabled ? renderFusionPrompt(tiers, disabled) : undefined,
+			fusionEnabled ? renderFusionPrompt(strategy, tiers, disabled) : undefined,
 		);
 
 		return {
@@ -282,6 +305,7 @@ export default defineFacet((_host, self) => {
 			again: againAll(
 				againWhen([use.disabled], (off) => FUSION_SWITCHES.filter((s) => off.includes(s)).join(",")),
 				againWhen([use.fusionEnabled], (on) => on),
+				againWhen([use.strategy], (s) => s),
 				againWhen([use.tiers], tierKey),
 			),
 		};

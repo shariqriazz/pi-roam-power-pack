@@ -2,6 +2,12 @@
 
 import type { Message } from "@earendil-works/pi-roam/v1/worker";
 import { truncateText } from "../../shared/text.ts";
+import {
+	DEFAULT_MAX_USER_MESSAGE_TOKENS,
+	formatUserMessages,
+	isCompactedSummaryMessage,
+	stripAppendedUserMessages,
+} from "./user-messages.ts";
 
 export const REQUIRED_SECTIONS = [
 	"## Goal",
@@ -42,7 +48,9 @@ function extractBlock(message: Message): ExtractedBlock | undefined {
 	}
 	const trimmed = raw.trim();
 	if (trimmed === "") return undefined;
-	const text = isToolResult ? truncateText(trimmed, MAX_TOOL_RESULT_CHARS).text : trimmed;
+	const cleaned =
+		message.role === "user" && isCompactedSummaryMessage(trimmed) ? stripAppendedUserMessages(trimmed) : trimmed;
+	const text = isToolResult ? truncateText(cleaned, MAX_TOOL_RESULT_CHARS).text : cleaned;
 	return { role: message.role, text, isToolResult };
 }
 
@@ -170,8 +178,10 @@ export function buildCheckpointPrompt(
 		...REQUIRED_SECTIONS.map((heading) => `- ${heading}`),
 		"",
 		"Rules:",
+		'- Keep every user instruction still in force with its conditions: how to work (when to ask, what to verify, which tools or models, delegation), verbatim limits ("do not modify X"), preferences, and approvals already given. Retire one only when replaced or withdrawn.',
 		"- Preserve exact file paths, symbol names, commands, URLs, ticket IDs, errors, and open questions.",
-		"- Distinguish completed work from pending work clearly under ## Progress and ## Next Steps.",
+		"- State clearly where each user request stands (done, open, or replaced) under ## Progress and ## Next Steps; the user's own messages are appended automatically after your summary and do not show completion state.",
+		"- Keep epistemic status clear: separate what the user decided from proposals, and what was verified from assumptions.",
 		"- Never invent details not present in the transcript.",
 	];
 	if (instructions !== undefined && instructions.trim() !== "") {
@@ -206,10 +216,18 @@ export function buildRepairPrompt(draft: string, validation: ValidationResult, t
 	);
 }
 
-/** Appends deterministic file metadata so exact paths survive even aggressive summarization. */
-export function appendDeterministicMetadata(summary: string, touchedFiles: readonly string[]): string {
-	if (touchedFiles.length === 0) return summary.trim();
-	const missing = touchedFiles.filter((file) => !summary.includes(file));
-	if (missing.length === 0) return summary.trim();
-	return `${summary.trim()}\n\n### Referenced files\n${missing.map((file) => `- ${file}`).join("\n")}`;
+/** Appends carried `<user-messages>` and deterministic file metadata after the model-written summary. */
+export function appendDeterministicMetadata(
+	summary: string,
+	touchedFiles: readonly string[],
+	userMessages: readonly string[] = [],
+	maxUserMessageTokens = DEFAULT_MAX_USER_MESSAGE_TOKENS,
+): string {
+	let result = stripAppendedUserMessages(summary).trim();
+	const userBlock = formatUserMessages(userMessages, maxUserMessageTokens);
+	if (userBlock !== "") result = `${result}${userBlock}`;
+	if (touchedFiles.length === 0) return result;
+	const missing = touchedFiles.filter((file) => !result.includes(file));
+	if (missing.length === 0) return result;
+	return `${result}\n\n### Referenced files\n${missing.map((file) => `- ${file}`).join("\n")}`;
 }

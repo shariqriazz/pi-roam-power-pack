@@ -24,6 +24,7 @@ export { messages } from "./messages.ts";
 export const DEFAULT_RESERVE_TOKENS = 16_384;
 export const DEFAULT_KEEP_RECENT_TOKENS = 20_000;
 export const DEFAULT_BACKGROUND_TOKENS = 32_768;
+export const DEFAULT_USER_MESSAGE_TOKENS = 6_000;
 
 export const TokenCount = int({ min: 0, max: 1_000_000 });
 export const CustomModelOrNull = union([ModelChoice, nul()]);
@@ -35,6 +36,7 @@ export const COMPACTION_FIELDS = {
 	reserveTokens: opt(TokenCount),
 	keepRecentTokens: opt(TokenCount),
 	backgroundTokens: opt(TokenCount),
+	maxUserMessageTokens: opt(TokenCount),
 	customModel: opt(CustomModelOrNull),
 };
 
@@ -46,6 +48,7 @@ export const CompactionConfig = obj({
 	reserveTokens: TokenCount,
 	keepRecentTokens: TokenCount,
 	backgroundTokens: TokenCount,
+	maxUserMessageTokens: opt(TokenCount),
 	customModel: CustomModelOrNull,
 });
 export type CompactionConfig = Static<typeof CompactionConfig>;
@@ -56,6 +59,7 @@ export const FIRST_COMPACTION: CompactionConfig = {
 	reserveTokens: DEFAULT_RESERVE_TOKENS,
 	keepRecentTokens: DEFAULT_KEEP_RECENT_TOKENS,
 	backgroundTokens: DEFAULT_BACKGROUND_TOKENS,
+	maxUserMessageTokens: DEFAULT_USER_MESSAGE_TOKENS,
 	customModel: null,
 };
 

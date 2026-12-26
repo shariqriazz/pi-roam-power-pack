@@ -12,9 +12,10 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
-import { FusionConfigKind } from "../contract.ts";
+import { BUILTIN_PROFILES, FusionConfigKind } from "../contract.ts";
 import { fusionPlugin } from "../plugin.ts";
 import fusionServer from "../server.ts";
+import { renderFusionPrompt } from "../worker.ts";
 import { applyWorktreeChanges, createIsolatedWorktree, discardWorktree, inspectWorktree } from "../worktrees.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -46,15 +47,39 @@ describe("powerpack.fusion server", () => {
 
 		await k.holding(ann, ws, cfg, async (ref, ctx) => {
 			await until(ref.fusionEnabled!, (v) => v === false, within("fusion off by default", ctx));
+			await until(ref.strategy!, (v) => v === "cascade", within("cascade default strategy", ctx));
 			await ref.switchTool!({ tool: "worktrees", on: false }, ctx);
-			const updated = await ref.configure!({ fusionEnabled: true, light, medium }, ctx);
+			const updated = await ref.configure!({ fusionEnabled: true, strategy: "delegate", light, medium }, ctx);
 			// Explicitly read `updated.disabled` and serialize to catch any settled Chord draft proxy leak.
 			assert.deepEqual(JSON.parse(JSON.stringify(updated.disabled)), ["worktrees"]);
 			assert.equal(updated.fusionEnabled, true);
+			assert.equal(updated.strategy, "delegate");
 			assert.deepEqual(updated.tiers.light, light);
 			assert.deepEqual(updated.tiers.medium, medium);
 			assert.equal(updated.tiers.heavy, null);
+
+			await until(ref.strategy!, (v) => v === "delegate", within("updated strategy", ctx));
+			const switched = await ref.configure!({ strategy: "cascade" }, ctx);
+			assert.equal(switched.strategy, "cascade");
+			assert.equal(switched.fusionEnabled, true);
 		});
+	});
+
+	it("renders distinct cascade and delegate lead prompts and sharpens reviewer completeness checks", () => {
+		const tiers = { light: null, medium: null, heavy: null };
+		const cascadePrompt = renderFusionPrompt("cascade", tiers, []);
+		assert.match(cascadePrompt, /cascade strategy/);
+		assert.match(cascadePrompt, /warm session/);
+		assert.match(cascadePrompt, /two failed fixes/);
+		assert.match(cascadePrompt, /run `reviewer` once/);
+
+		const delegatePrompt = renderFusionPrompt("delegate", tiers, []);
+		assert.match(delegatePrompt, /delegate strategy/);
+		assert.match(delegatePrompt, /hand the whole implementation and its narrow checks to `sidekick`/);
+
+		const reviewer = BUILTIN_PROFILES.find((p) => p.name === "reviewer")!;
+		assert.match(reviewer.instructions, /trace the user's request/i);
+		assert.match(reviewer.instructions, /Not verified:/);
 	});
 });
 

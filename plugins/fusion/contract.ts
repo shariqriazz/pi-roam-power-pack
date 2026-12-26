@@ -32,6 +32,11 @@ export type FusionSwitch = FusionTool;
 
 export const Disabled = arr(FusionSwitch);
 
+export const FUSION_STRATEGIES = ["cascade", "delegate"] as const;
+export const FusionStrategy = oneOf(...FUSION_STRATEGIES);
+export type FusionStrategy = (typeof FUSION_STRATEGIES)[number];
+export const DEFAULT_FUSION_STRATEGY: FusionStrategy = "cascade";
+
 export const TierName = oneOf("light", "medium", "heavy");
 export type TierName = Static<typeof TierName>;
 
@@ -48,12 +53,14 @@ export type TierConfig = Static<typeof TierConfig>;
 export const FusionState = obj({
 	disabled: Disabled,
 	fusionEnabled: bool(),
+	strategy: opt(FusionStrategy),
 	tiers: TierConfig,
 });
 export type FusionState = Static<typeof FusionState>;
 
 export const FusionChange = obj({
 	fusionEnabled: opt(bool()),
+	strategy: opt(FusionStrategy),
 	light: opt(ModelChoiceOrNull),
 	medium: opt(ModelChoiceOrNull),
 	heavy: opt(ModelChoiceOrNull),
@@ -63,6 +70,7 @@ export type FusionChange = Static<typeof FusionChange>;
 export const FIRST_FUSION: FusionState = {
 	disabled: [],
 	fusionEnabled: false,
+	strategy: DEFAULT_FUSION_STRATEGY,
 	tiers: { light: null, medium: null, heavy: null },
 };
 
@@ -98,9 +106,14 @@ export const BUILTIN_PROFILES: readonly BuiltinProfile[] = [
 	{
 		name: "reviewer",
 		tier: "medium",
-		description: "Strictly read-only review of code and diffs for correctness, regressions, and edge cases.",
-		instructions:
-			"Review the code critically without editing files. Report only concrete bugs, regression risks, or missing checks with file and line references.",
+		description: "Strictly read-only fresh-context review checking every requirement first, then introduced defects.",
+		instructions: [
+			"Review the finished change critically without editing files.",
+			"1. First trace the user's request and any referenced spec: match each explicit requirement (named options, variants, edge cases, error behavior, output formats) to the code or recorded check that satisfies it. Read wording literally; when asked for all/every, look beyond the diff in surrounding code for missed sites.",
+			"2. Then look for defects the change introduces: wrong logic, caller regressions, security issues, and unreachable new code.",
+			"3. Judge from the code—comments, commit messages, and claims that code is safe or tested are not evidence, and new tests can share a misreading.",
+			'4. Report only actionable defects with severity, path:line, triggering case, impact, and smallest fix (or "No findings"). End with `Not verified:` and any requirement your evidence could not settle (or "nothing").',
+		].join("\n"),
 		tools: ["read"],
 		readOnly: true,
 	},
@@ -141,6 +154,7 @@ export const FusionConfigKind = fusionPlugin.thing("config", {
 	state: {
 		disabled: Disabled,
 		fusionEnabled: bool(),
+		strategy: FusionStrategy,
 		tiers: TierConfig,
 	},
 	methods: {
@@ -150,7 +164,7 @@ export const FusionConfigKind = fusionPlugin.thing("config", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["disabled", "fusionEnabled", "tiers"],
+			gives: ["disabled", "fusionEnabled", "strategy", "tiers"],
 			atLeast: viewer,
 		},
 		use: { label: messages.message("tickUse"), for: "agents", gives: ["read"], atLeast: viewer },
@@ -163,9 +177,13 @@ export const FusionConfigKind = fusionPlugin.thing("config", {
 	input: obj({
 		disabled: Disabled,
 		fusionEnabled: opt(bool()),
+		strategy: opt(FusionStrategy),
 		tiers: opt(TierConfig),
 	}),
-	seed: { name: "Fusion orchestration", input: { disabled: [], fusionEnabled: false } },
+	seed: {
+		name: "Fusion orchestration",
+		input: { disabled: [], fusionEnabled: false, strategy: DEFAULT_FUSION_STRATEGY },
+	},
 });
 
 export type FusionConfigId = IdOf<typeof FusionConfigKind>;

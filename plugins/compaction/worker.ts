@@ -13,7 +13,13 @@ import {
 	prepareSegment,
 	validateCheckpoint,
 } from "./checkpoint.ts";
-import { type CompactionConfig, CompactionSettingsKind, FIRST_COMPACTION } from "./contract.ts";
+import {
+	type CompactionConfig,
+	CompactionSettingsKind,
+	DEFAULT_USER_MESSAGE_TOKENS,
+	FIRST_COMPACTION,
+} from "./contract.ts";
+import { collectCompactedUserMessages } from "./user-messages.ts";
 
 const SYSTEM_PROMPT =
 	"You write concise, factual six-section engineering checkpoints summarizing a conversation segment. " +
@@ -51,7 +57,7 @@ function readCleanAssistantText(
 }
 
 function configKey(cfg: CompactionConfig): string {
-	return `${cfg.enabled}:${cfg.autoEnabled}:${cfg.reserveTokens}:${cfg.keepRecentTokens}:${cfg.backgroundTokens}:${modelChoiceKey(cfg.customModel)}`;
+	return `${cfg.enabled}:${cfg.autoEnabled}:${cfg.reserveTokens}:${cfg.keepRecentTokens}:${cfg.backgroundTokens}:${cfg.maxUserMessageTokens ?? DEFAULT_USER_MESSAGE_TOKENS}:${modelChoiceKey(cfg.customModel)}`;
 }
 
 export default defineFacet((_host, self) => {
@@ -93,6 +99,8 @@ export default defineFacet((_host, self) => {
 				if (model === undefined) return undefined;
 
 				const touchedFiles = extractTouchedFiles(compaction.messages);
+				const userMessageBudget = activeConfig.maxUserMessageTokens ?? DEFAULT_USER_MESSAGE_TOKENS;
+				const userMessages = userMessageBudget > 0 ? collectCompactedUserMessages(compaction.messages) : [];
 				const { transcript, identifiers } = prepareSegment(compaction.messages);
 				const prompt = buildCheckpointPrompt(transcript, compaction.instructions, touchedFiles, identifiers);
 
@@ -114,7 +122,10 @@ export default defineFacet((_host, self) => {
 				if (firstDraft === undefined) return undefined;
 				const firstCheck = validateCheckpoint(firstDraft, identifiers);
 				if (firstCheck.ok) {
-					return { kind: "summary", summary: appendDeterministicMetadata(firstDraft, touchedFiles) };
+					return {
+						kind: "summary",
+						summary: appendDeterministicMetadata(firstDraft, touchedFiles, userMessages, userMessageBudget),
+					};
 				}
 
 				const repaired = await ask(buildRepairPrompt(firstDraft, firstCheck, transcript));
@@ -123,7 +134,10 @@ export default defineFacet((_host, self) => {
 				if (!secondCheck.ok && secondCheck.missingSections.length > 0) {
 					return undefined;
 				}
-				return { kind: "summary", summary: appendDeterministicMetadata(repaired, touchedFiles) };
+				return {
+					kind: "summary",
+					summary: appendDeterministicMetadata(repaired, touchedFiles, userMessages, userMessageBudget),
+				};
 			},
 		});
 

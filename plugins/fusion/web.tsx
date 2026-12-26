@@ -4,6 +4,7 @@ import { Stack } from "@earendil-works/elanor-react";
 import { agentTool, defineFacet, type ThingId, Translations } from "@earendil-works/pi-roam/v1";
 import {
 	CheckRow,
+	ChoiceRow,
 	ErrorLine,
 	type MakeProps,
 	RowHeading,
@@ -24,10 +25,17 @@ import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
 import { readCardSubjectOrArg } from "../../shared/card.ts";
 import { toggleDisabled } from "../../shared/switches.ts";
-import { FIRST_FUSION, FUSION_TOOLS, FusionConfigKind, type FusionState, type FusionTool } from "./contract.ts";
+import {
+	DEFAULT_FUSION_STRATEGY,
+	FIRST_FUSION,
+	FUSION_TOOLS,
+	FusionConfigKind,
+	type FusionState,
+	type FusionTool,
+} from "./contract.ts";
 import { messages } from "./messages.ts";
 
-const READ = ["disabled", "fusionEnabled", "tiers"] as const;
+const READ = ["disabled", "fusionEnabled", "strategy", "tiers"] as const;
 
 const LABELS: Readonly<
 	Record<
@@ -56,6 +64,7 @@ function FromThing({ thing, ...props }: MakeProps<FusionState> & { readonly thin
 		(data): FusionState => ({
 			disabled: [...data.disabled],
 			fusionEnabled: data.fusionEnabled,
+			strategy: data.strategy,
 			tiers: data.tiers,
 		}),
 		FIRST_FUSION,
@@ -93,6 +102,26 @@ function MakeForm({ workspace, blocked, onState, start }: MakeProps<FusionState>
 						}
 					/>
 				))}
+			</RowList>
+
+			<RowHeading>{t("strategyHeading")}</RowHeading>
+			<RowList>
+				<ChoiceRow
+					Icon={undefined}
+					current={(fields.strategy ?? DEFAULT_FUSION_STRATEGY) === "cascade"}
+					description={t("strategyCascadeLine")}
+					disabled={blocked}
+					name={t("strategyCascade")}
+					onChoose={blocked ? undefined : () => setFields({ ...fields, strategy: "cascade" })}
+				/>
+				<ChoiceRow
+					Icon={undefined}
+					current={(fields.strategy ?? DEFAULT_FUSION_STRATEGY) === "delegate"}
+					description={t("strategyDelegateLine")}
+					disabled={blocked}
+					name={t("strategyDelegate")}
+					onChoose={blocked ? undefined : () => setFields({ ...fields, strategy: "delegate" })}
+				/>
 			</RowList>
 
 			<RowHeading>{t("lightTierHeading")}</RowHeading>
@@ -138,6 +167,7 @@ function MakeForm({ workspace, blocked, onState, start }: MakeProps<FusionState>
 function FusionSettings({ workspace, held, readOnly }: ThingSettingsProps<typeof FusionConfigKind>) {
 	const off = useWatch(held.can.read?.disabled);
 	const fusionEnabled = useWatch(held.can.read?.fusionEnabled);
+	const strategy = useWatch(held.can.read?.strategy);
 	const tiers = useWatch(held.can.read?.tiers);
 	const offered = useSessionModels(workspace, "new");
 	const models = offered.kind === "ready" ? offered.rows : undefined;
@@ -147,7 +177,7 @@ function FusionSettings({ workspace, held, readOnly }: ThingSettingsProps<typeof
 	const tierAction = useAction(held);
 	const { t } = useMessages(messages);
 
-	if (off === undefined || fusionEnabled === undefined || tiers === undefined) return null;
+	if (off === undefined || fusionEnabled === undefined || strategy === undefined || tiers === undefined) return null;
 	const switching = edit === undefined || switchAction.pending ? undefined : edit;
 	const pickingTier = edit === undefined || tierAction.pending ? undefined : edit;
 
@@ -185,6 +215,34 @@ function FusionSettings({ workspace, held, readOnly }: ThingSettingsProps<typeof
 			</RowList>
 			<ErrorLine text={switchAction.error} />
 			<ErrorLine text={modeAction.error} />
+
+			<RowHeading>{t("strategyHeading")}</RowHeading>
+			<RowList>
+				<ChoiceRow
+					Icon={undefined}
+					current={strategy === "cascade"}
+					description={t("strategyCascadeLine")}
+					disabled={edit === undefined || modeAction.pending}
+					name={t("strategyCascade")}
+					onChoose={
+						edit === undefined || modeAction.pending
+							? undefined
+							: () => modeAction.run((ctx) => edit.configure({ strategy: "cascade" }, ctx))
+					}
+				/>
+				<ChoiceRow
+					Icon={undefined}
+					current={strategy === "delegate"}
+					description={t("strategyDelegateLine")}
+					disabled={edit === undefined || modeAction.pending}
+					name={t("strategyDelegate")}
+					onChoose={
+						edit === undefined || modeAction.pending
+							? undefined
+							: () => modeAction.run((ctx) => edit.configure({ strategy: "delegate" }, ctx))
+					}
+				/>
+			</RowList>
 
 			<RowHeading>{t("lightTierHeading")}</RowHeading>
 			<RowList>

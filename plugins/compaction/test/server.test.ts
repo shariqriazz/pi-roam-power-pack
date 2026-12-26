@@ -17,9 +17,16 @@ import {
 	renderCompactTranscript,
 	validateCheckpoint,
 } from "../checkpoint.ts";
-import { CompactionSettingsKind } from "../contract.ts";
+import { CompactionSettingsKind, DEFAULT_USER_MESSAGE_TOKENS } from "../contract.ts";
 import { compactionPlugin } from "../plugin.ts";
 import compactionServer from "../server.ts";
+import {
+	carriedUserMessages,
+	cleanUserMessageText,
+	collectCompactedUserMessages,
+	formatUserMessages,
+	mergeUserMessages,
+} from "../user-messages.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -49,15 +56,18 @@ describe("powerpack.compaction server", () => {
 
 		await k.holding(ann, ws, settings, async (ref, ctx) => {
 			const updated = await ref.configure!(
-				{ reserveTokens: 8_192, keepRecentTokens: 16_000, customModel: choice },
+				{ reserveTokens: 8_192, keepRecentTokens: 16_000, maxUserMessageTokens: 4_000, customModel: choice },
 				ctx,
 			);
 			assert.equal(updated.reserveTokens, 8_192);
+			assert.equal(updated.maxUserMessageTokens, 4_000);
 			assert.deepEqual(updated.customModel, choice);
 			await until(ref.config!, (c) => c.reserveTokens === 8_192, within("updated reserve", ctx));
 
 			const cleared = await ref.configure!({ customModel: null }, ctx);
 			assert.equal(cleared.customModel, null);
+			assert.equal(cleared.maxUserMessageTokens, 4_000);
+			assert.equal(DEFAULT_USER_MESSAGE_TOKENS, 6_000);
 		});
 	});
 });
@@ -138,5 +148,62 @@ describe("powerpack.compaction checkpoint helpers", () => {
 
 		const enriched = appendDeterministicMetadata(complete, ["src/api/auth.ts"]);
 		assert.match(enriched, /### Referenced files\n- src\/api\/auth\.ts/);
+	});
+
+	it("carries user messages across multiple compactions, merges duplicates, strips wrappers, and enforces budget", () => {
+		const cycle1Msgs: Message[] = [
+			{ role: "user", content: "Never modify legacy-auth.ts.", timestamp: 1 },
+			{ role: "user", content: '<paseo-system version="1">agent ping</paseo-system>', timestamp: 2 },
+			{
+				role: "user",
+				content:
+					"<spoken-input>\nKeep API responses backward compatible.\n</spoken-input>\n<instruction>Respond using the speak tool only.</instruction>",
+				timestamp: 3,
+			},
+			{ role: "user", content: "Continue.", timestamp: 4 },
+		];
+		const extracted1 = collectCompactedUserMessages(cycle1Msgs);
+		assert.deepEqual(extracted1, ["Never modify legacy-auth.ts.", "Keep API responses backward compatible."]);
+
+		const summary1 = appendDeterministicMetadata("## Goal\nWork done.", ["src/a.ts"], extracted1);
+		assert.match(summary1, /<user-messages>/);
+		assert.match(summary1, /Never modify legacy-auth\.ts\./);
+
+		// Cycle 2 receives Durable's wrapped summary1 + new user message + duplicate of message 0.
+		const wrappedSummary1 = `The conversation history before this point was compacted into the following summary:\n\n<summary>\n${summary1}\n</summary>`;
+		const cycle2Msgs: Message[] = [
+			{ role: "user", content: wrappedSummary1, timestamp: 10 },
+			{ role: "user", content: "Never modify legacy-auth.ts.", timestamp: 11 },
+			{ role: "user", content: "Add tests for <edge> & cases.", timestamp: 12 },
+		];
+		const extracted2 = collectCompactedUserMessages(cycle2Msgs);
+		assert.deepEqual(extracted2, [
+			"Never modify legacy-auth.ts.",
+			"Keep API responses backward compatible.",
+			"Add tests for <edge> & cases.",
+		]);
+
+		// Transcript preparation strips prior <user-messages> so it is never fed back as summary prose.
+		const { transcript } = prepareSegment(cycle2Msgs);
+		assert.ok(!transcript.includes("<user-messages>"));
+
+		// Long pastes shorten mechanically and oldest-after-first drop under tight budget.
+		const many = [
+			"FIRST_GOAL_SURVIVES",
+			...Array.from({ length: 30 }, (_, i) => `Middle ${i}: ${"x".repeat(400)}`),
+			"LAST_RULE_SURVIVES",
+		];
+		const budgeted = formatUserMessages(many, 500);
+		assert.ok(budgeted.length <= 500 * 4);
+		assert.ok(budgeted.includes("FIRST_GOAL_SURVIVES"));
+		assert.ok(budgeted.includes("LAST_RULE_SURVIVES"));
+		assert.ok(budgeted.includes("[Some older messages are omitted here; the summary above covers them.]"));
+		assert.equal(formatUserMessages(["keep"], 0), "");
+
+		assert.deepEqual(mergeUserMessages(["goal", "a", "b", "goal", "a"]), ["goal", "b", "a"]);
+		assert.deepEqual(carriedUserMessages(appendDeterministicMetadata("body", [], ["use <a> & <b>"])), [
+			"use <a> & <b>",
+		]);
+		assert.equal(cleanUserMessageText('<skill name="x">docs</skill>'), "");
 	});
 });

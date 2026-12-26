@@ -21,6 +21,7 @@ export const messages = compactionPlugin.messages({
 		reserveLabel: "Reserve tokens",
 		keepRecentLabel: "Keep recent tokens",
 		backgroundLabel: "Background trigger margin",
+		userMessagesLabel: "Carried user messages budget",
 		customModelNote:
 			"Optional compaction model preference (used when active in the session; otherwise falls back to the conversation's current model).",
 		tokens: (count: number) => `${formatNumber(count)} tokens`,

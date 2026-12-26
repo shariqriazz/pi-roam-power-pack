@@ -13,7 +13,14 @@ export const messages = fusionPlugin.messages({
 		toolsHidden: "Disabled here: agents here and below get no Fusion orchestration tools.",
 		fusionModeLabel: "Enable Fusion mode",
 		fusionModeLine:
-			"Opt in to role-based delegation (sidekick, explorer, reviewer, worker, verifier) using the tiers below.",
+			"Opt in to role-based orchestration (sidekick, explore, reviewer, worker, verifier) using the strategy and tiers below.",
+		strategyHeading: "Orchestration strategy",
+		strategyCascade: "Cascade (recommended)",
+		strategyCascadeLine:
+			"Lead investigates, builds, and tests in its warm context; sidekick for parallel parts or stuck recovery; bounded reviewer.",
+		strategyDelegate: "Delegate",
+		strategyDelegateLine:
+			"Lead hands settled implementation and narrow checks to sidekick; best when child tiers cost less than the lead.",
 		toolProfiles: "Profile & tier tools",
 		toolProfilesLine: "Inspect profiles and resolve spawn parameters for native subagents.",
 		toolWorktrees: "Git worktree isolation",

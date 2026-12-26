@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.0]
+
+- `powerpack.compaction`: carry the user's own messages verbatim across compactions in `<user-messages>` (`maxUserMessageTokens`, default `6,000`, `0` disables) with mechanical shortening, oldest-after-first dropping, deduplication, wrapper stripping, and tightened standing-instruction and epistemic prompt rules.
+- `powerpack.fusion`: add `strategy: "cascade" | "delegate"` (default `"cascade"`, selectable in workspace Settings) with cache-stable lead guidance per strategy and requirement-first `reviewer` completeness checks.
+
 ## [0.1.1]
 
 - Lower `@earendil-works/pi-roam` peer dependency from `^1.11.0` to `^1.10.0` so plugins install cleanly on Pi Roam `1.10.x` desktop app releases as well as `1.11.x`.

@@ -4,7 +4,14 @@ import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { cloneModelChoice } from "../../shared/model.ts";
 import { inKindOrder, toggleDisabled } from "../../shared/switches.ts";
-import { FIRST_FUSION, FUSION_SWITCHES, FusionConfigKind, FusionState, type FusionSwitch } from "./contract.ts";
+import {
+	DEFAULT_FUSION_STRATEGY,
+	FIRST_FUSION,
+	FUSION_SWITCHES,
+	FusionConfigKind,
+	FusionState,
+	type FusionSwitch,
+} from "./contract.ts";
 import { fusionPlugin } from "./plugin.ts";
 
 // Value name `"state"` stays distinct from kind name `"config"` to avoid duplicate Chord service registration.
@@ -22,6 +29,7 @@ export default defineFacet((host) => {
 			return {
 				disabled: () => self.derive([config.value], ([v]) => v.disabled),
 				fusionEnabled: () => self.derive([config.value], ([v]) => v.fusionEnabled),
+				strategy: () => self.derive([config.value], ([v]) => v.strategy ?? DEFAULT_FUSION_STRATEGY),
 				tiers: () => self.derive([config.value], ([v]) => v.tiers),
 				switchTool: async ({ tool, on }, ctx) => {
 					let result: FusionSwitch[] = [];
@@ -31,6 +39,7 @@ export default defineFacet((host) => {
 						return {
 							disabled,
 							fusionEnabled: current.fusionEnabled,
+							strategy: current.strategy ?? DEFAULT_FUSION_STRATEGY,
 							tiers: {
 								light: cloneModelChoice(current.tiers.light),
 								medium: cloneModelChoice(current.tiers.medium),
@@ -40,13 +49,14 @@ export default defineFacet((host) => {
 					}, ctx);
 					return result;
 				},
-				configure: async ({ fusionEnabled, light, medium, heavy }, ctx) => {
+				configure: async ({ fusionEnabled, strategy, light, medium, heavy }, ctx) => {
 					let result: FusionState = FIRST_FUSION;
 					await config.update((current) => {
 						// Copy plain JSON fields (never retain Chord draft proxies from `current` outside update()).
 						result = {
 							disabled: [...current.disabled],
 							fusionEnabled: fusionEnabled ?? current.fusionEnabled,
+							strategy: strategy ?? current.strategy ?? DEFAULT_FUSION_STRATEGY,
 							tiers: {
 								light: light === undefined ? cloneModelChoice(current.tiers.light) : cloneModelChoice(light),
 								medium:
@@ -66,6 +76,7 @@ export default defineFacet((host) => {
 				{
 					disabled: inKindOrder(input.disabled, FUSION_SWITCHES),
 					fusionEnabled: input.fusionEnabled ?? false,
+					strategy: input.strategy ?? DEFAULT_FUSION_STRATEGY,
 					tiers: {
 						light: cloneModelChoice(input.tiers?.light ?? null),
 						medium: cloneModelChoice(input.tiers?.medium ?? null),
