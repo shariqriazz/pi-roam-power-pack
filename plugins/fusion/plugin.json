@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "powerpack.fusion",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"title": "Fusion orchestration",
 	"description": "Role-based subagent profiles, model tiers, Fusion delegation mode, and git worktree isolation layered over Pi Roam's native subagents.",
 	"icon": "smart_toy",

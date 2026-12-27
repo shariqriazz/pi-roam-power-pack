@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- Version bump to match workspace release.
+
 ## [0.2.0]
 
 - Add `strategy: "cascade" | "delegate"` (default `"cascade"`, configurable in workspace Settings) with cache-stable lead guidance per strategy.

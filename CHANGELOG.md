@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- `powerpack.compaction`: keep long user messages whole whenever they fit `maxUserMessageTokens` and binary-search the largest per-message cap when over budget (500-char floor) so only the longest messages shrink; resolve closing `</user-messages>` from the end so quoted tags in prose cannot hide the real block; exclude injected wrapper blocks (`<skill>`, `<paseo-system>`, `<chat-history-summary>`, `<subagent_instructions>`) from protected identifier extraction.
+
 ## [0.2.0]
 
 - `powerpack.compaction`: carry the user's own messages verbatim across compactions in `<user-messages>` (`maxUserMessageTokens`, default `6,000`, `0` disables) with mechanical shortening, oldest-after-first dropping, deduplication, wrapper stripping, and tightened standing-instruction and epistemic prompt rules.

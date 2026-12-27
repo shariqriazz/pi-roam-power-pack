@@ -3,6 +3,7 @@
 import type { Message } from "@earendil-works/pi-roam/v1/worker";
 import { truncateText } from "../../shared/text.ts";
 import {
+	cleanUserMessageText,
 	DEFAULT_MAX_USER_MESSAGE_TOKENS,
 	formatUserMessages,
 	isCompactedSummaryMessage,
@@ -100,10 +101,16 @@ export function prepareSegment(
 		if (block === undefined) continue;
 		rawBlocks.push(`[${block.role}] ${block.text}`);
 		// Weight user/assistant/tool-call text above truncated tool results so real tasks outrank log noise.
+		// Strip injected host/skill wrappers from user messages before extracting mandatory identifiers.
+		const idText =
+			message.role === "user" && !isCompactedSummaryMessage(block.text)
+				? cleanUserMessageText(block.text)
+				: block.text;
+		if (!idText) continue;
 		const weight = block.isToolResult ? 1 : 3;
 		for (const regex of [PATH_REGEX, TICKET_REGEX, URL_REGEX]) {
 			regex.lastIndex = 0;
-			for (const match of block.text.matchAll(regex)) {
+			for (const match of idText.matchAll(regex)) {
 				const hit = match[1];
 				if (hit !== undefined) bump(hit, weight);
 			}

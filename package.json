@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-power-pack",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Power-user plugin suite for Pi Roam: web fetch, Firecrawl search and scraping, live task lists, smart compaction, media understanding, and Fusion subagent orchestration.",
 	"license": "MIT",
 	"type": "module",

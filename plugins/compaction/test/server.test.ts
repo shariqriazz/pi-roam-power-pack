@@ -205,5 +205,51 @@ describe("powerpack.compaction checkpoint helpers", () => {
 			"use <a> & <b>",
 		]);
 		assert.equal(cleanUserMessageText('<skill name="x">docs</skill>'), "");
+
+		// Long message that fits budget stays completely whole (never cut at 4,000 chars).
+		const middleRule = "MIDDLE_RULE: never drop database migrations.";
+		const longMsg = `${"A".repeat(6_000)}\n${middleRule}\n${"B".repeat(6_000)}`;
+		const wholeBlock = formatUserMessages([longMsg], 6_000);
+		assert.ok(wholeBlock.includes(middleRule));
+		assert.ok(!wholeBlock.includes("[... part of this message omitted ...]"));
+		assert.deepEqual(carriedUserMessages(`## Goal\nDone${wholeBlock}`), [longMsg]);
+
+		// Over-budget messages shrink only the longest via binary search; short messages remain whole.
+		const shortRule = "Keep PRs focused.";
+		const overBlock = formatUserMessages(
+			[shortRule, `${"X".repeat(14_000)}END1`, `${"Y".repeat(14_000)}END2`],
+			4_000,
+		);
+		assert.ok(overBlock.length <= 4_000 * 4);
+		assert.ok(overBlock.includes(shortRule));
+		assert.ok(overBlock.includes("END1") && overBlock.includes("END2"));
+
+		// Emoji cut + merge dedup does not duplicate, and quoted <user-messages> in prose does not hide real block.
+		const emojiMsg = `${"🚀".repeat(400)}MID${"🎯".repeat(400)}`;
+		const shrunkEmoji = carriedUserMessages(`summary${formatUserMessages([emojiMsg], 250)}`);
+		assert.equal(shrunkEmoji.length, 1);
+		assert.deepEqual(mergeUserMessages(shrunkEmoji, [emojiMsg]), [emojiMsg]);
+		const quotedSummary = `## Critical Context\nQuoted:\n<user-messages>\n<message>\nFake\n</message>\n</user-messages>${formatUserMessages(["Real rule."], 6_000)}`;
+		assert.deepEqual(carriedUserMessages(quotedSummary), ["Real rule."]);
+
+		// Injected wrapper URLs/tickets do not become mandatory protected identifiers.
+		const wrappedIds = extractProtectedIdentifiers([
+			{
+				role: "user",
+				content:
+					'<skill name="demo">See https://skill.example.com/ref and SKILL-99</skill>\n\nFix REAL-12 at https://app.example.com/issue',
+				timestamp: 1,
+			},
+			{
+				role: "user",
+				content: "<paseo-system>Ping https://paseo.example.com/sys</paseo-system>",
+				timestamp: 2,
+			},
+		]);
+		assert.ok(wrappedIds.includes("REAL-12"));
+		assert.ok(wrappedIds.includes("https://app.example.com/issue"));
+		assert.ok(!wrappedIds.includes("SKILL-99"));
+		assert.ok(!wrappedIds.includes("https://skill.example.com/ref"));
+		assert.ok(!wrappedIds.includes("https://paseo.example.com/sys"));
 	});
 });
