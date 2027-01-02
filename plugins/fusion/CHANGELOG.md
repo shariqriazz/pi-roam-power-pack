@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1]
+
+- Bypass `pre-commit` hooks and GPG signing (`--no-verify`, `-c commit.gpgsign=false`) on synthetic dirty-worktree baseline commits.
+- Upgrade `schema.ts` with key-order-independent `const`/`enum` equality, `allOf`, `pattern`, and schema-valued `additionalProperties`.
+
 ## [0.3.0]
 
 - Support dirty-repo worktree isolation: `worktree_create` snapshots uncommitted tracked changes and non-ignored untracked files into a baseline commit inside the isolated worktree without modifying the primary checkout, and `worktree_inspect` / `worktree_apply` measure only child changes relative to that baseline.

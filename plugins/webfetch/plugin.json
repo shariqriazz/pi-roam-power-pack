@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "powerpack.webfetch",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"title": "Web fetch",
 	"description": "SSRF-safe HTTP and HTTPS URL fetching with HTML-to-Markdown conversion and per-workspace controls.",
 	"icon": "public",

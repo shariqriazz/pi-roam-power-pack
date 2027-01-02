@@ -41,7 +41,18 @@ function matchesType(value: unknown, expected: string): boolean {
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
-	return JSON.stringify(a) === JSON.stringify(b);
+	if (Object.is(a, b)) return true;
+	if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
+	if (Array.isArray(a) || Array.isArray(b)) {
+		return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+	}
+	const aRec = a as Record<string, unknown>;
+	const bRec = b as Record<string, unknown>;
+	const aKeys = Object.keys(aRec);
+	const bKeys = Object.keys(bRec);
+	return (
+		aKeys.length === bKeys.length && aKeys.every((key) => Object.hasOwn(bRec, key) && deepEqual(aRec[key], bRec[key]))
+	);
 }
 
 /** Validates `value` against a JSON Schema subset and returns human-readable errors (empty when valid). */
@@ -57,6 +68,15 @@ export function validateJsonSchema(value: unknown, schema: Record<string, unknow
 	if (Array.isArray(schema.enum) && !schema.enum.some((item) => deepEqual(value, item))) {
 		errors.push(`${path}: must be one of ${schema.enum.map((v) => JSON.stringify(v)).join(", ")}`);
 		return errors;
+	}
+
+	if (Array.isArray(schema.allOf)) {
+		for (const branch of schema.allOf) {
+			if (typeof branch === "object" && branch !== null && !Array.isArray(branch)) {
+				errors.push(...validateJsonSchema(value, branch as Record<string, unknown>, path));
+				if (errors.length >= 10) return errors.slice(0, 10);
+			}
+		}
 	}
 
 	if (Array.isArray(schema.anyOf)) {
@@ -104,6 +124,15 @@ export function validateJsonSchema(value: unknown, schema: Record<string, unknow
 		}
 		if (typeof schema.maxLength === "number" && value.length > schema.maxLength) {
 			errors.push(`${path}: string length ${value.length} > maxLength ${schema.maxLength}`);
+		}
+		if (typeof schema.pattern === "string") {
+			try {
+				if (!new RegExp(schema.pattern).test(value)) {
+					errors.push(`${path}: string does not match pattern ${schema.pattern}`);
+				}
+			} catch {
+				// Ignore invalid regex patterns supplied in schema.
+			}
 		}
 	}
 
@@ -167,6 +196,18 @@ export function validateJsonSchema(value: unknown, schema: Record<string, unknow
 			for (const key of Object.keys(record)) {
 				if (!(key in properties)) {
 					errors.push(`${path}: unexpected property "${key}"`);
+				}
+			}
+		} else if (
+			schema.additionalProperties !== undefined &&
+			typeof schema.additionalProperties === "object" &&
+			schema.additionalProperties !== null &&
+			!Array.isArray(schema.additionalProperties)
+		) {
+			const extraSchema = schema.additionalProperties as Record<string, unknown>;
+			for (const key of Object.keys(record)) {
+				if (properties === undefined || !(key in properties)) {
+					errors.push(...validateJsonSchema(record[key], extraSchema, `${path}.${key}`));
 				}
 			}
 		}

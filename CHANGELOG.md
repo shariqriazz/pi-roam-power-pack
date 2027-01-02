@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1]
+
+- `powerpack.fusion`: pass `--no-verify` and `-c commit.gpgsign=false` when creating synthetic dirty-worktree baseline commits so repo hooks and GPG signing do not block worktree creation; upgrade `schema.ts` with key-order-independent `const`/`enum` equality, `allOf`, `pattern`, and schema-valued `additionalProperties`.
+
 ## [0.3.0]
 
 - `powerpack.fusion`: support dirty-repo worktree isolation (`worktree_create` snapshots uncommitted tracked changes and non-ignored untracked files into the isolated worktree's baseline without modifying the primary checkout, so `worktree_inspect` and `worktree_apply` operate only on the child's own edits and `merge` refuses dirty snapshots cleanly); add optional `schemaJson` on `resolve_profile` plus `validate_output` for JSON Schema-validated Code Mode subagent fan-out loops.
