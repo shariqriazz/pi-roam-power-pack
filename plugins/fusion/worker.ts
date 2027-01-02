@@ -40,10 +40,12 @@ import {
 	type TierConfig,
 	TierName,
 } from "./contract.ts";
+import { extractJsonValue, validateJsonSchema } from "./schema.ts";
 import { applyWorktreeChanges, createIsolatedWorktree, discardWorktree, inspectWorktree } from "./worktrees.ts";
 
 const PROFILES_TOOL = agentTool(FusionConfigKind.name, "profiles");
 const RESOLVE_TOOL = agentTool(FusionConfigKind.name, "resolve-profile");
+const VALIDATE_OUTPUT_TOOL = agentTool(FusionConfigKind.name, "validate-output");
 const WT_CREATE_TOOL = agentTool(FusionConfigKind.name, "worktree-create");
 const WT_INSPECT_TOOL = agentTool(FusionConfigKind.name, "worktree-inspect");
 const WT_APPLY_TOOL = agentTool(FusionConfigKind.name, "worktree-apply");
@@ -160,13 +162,19 @@ export default defineFacet((_host, self) => {
 				tool: defineTool({
 					name: RESOLVE_TOOL,
 					description:
-						"Resolves a Fusion role profile and task into spawn parameters (`model`, `tools`, `task`) directly compatible with `pi__subagents__tools__spawn`.",
+						"Resolves a Fusion role profile and task into spawn parameters (`model`, `tools`, `task`) directly compatible with `pi__subagents__tools__spawn`. Pass optional `schemaJson` (JSON Schema string) to require structured JSON output.",
 					parameters: obj({
 						profile: described(
 							oneOf("sidekick", "explore", "reviewer", "worker", "verifier", "general-purpose"),
 							"Built-in Fusion role profile name.",
 						),
 						task: described(str({ min: 1, max: 16_000 }), "Concrete task assignment for the subagent."),
+						schemaJson: opt(
+							described(
+								str({ min: 2, max: 32_000 }),
+								"Optional JSON Schema string requiring the subagent to reply with matching JSON only.",
+							),
+						),
 					}),
 					structuredOutputSchema: obj({
 						profile: str(),
@@ -176,14 +184,66 @@ export default defineFacet((_host, self) => {
 						task: str(),
 					}),
 					replay: "safe",
-					execute: async ({ profile, task }) => {
+					execute: async ({ profile, task, schemaJson }) => {
 						const found = BUILTIN_PROFILES.find((p) => p.name === profile)!;
+						let schemaBlock = "";
+						if (schemaJson !== undefined && schemaJson.trim() !== "") {
+							const parsed = JSON.parse(schemaJson) as unknown;
+							schemaBlock = `\n\nReturn ONLY a single valid JSON value matching this JSON Schema (no surrounding prose):\n\`\`\`json\n${JSON.stringify(parsed, null, 2)}\n\`\`\``;
+						}
 						return answered({
 							profile: found.name,
 							tier: found.tier,
 							model: tiers[found.tier],
 							tools: found.tools === null ? null : [...found.tools],
-							task: `[Role: ${found.name}]\n${found.instructions}\n\nTask:\n${task}`,
+							task: `[Role: ${found.name}]\n${found.instructions}\n\nTask:\n${task}${schemaBlock}`,
+						});
+					},
+				}),
+			},
+			{
+				switchName: "profiles",
+				tool: defineTool({
+					name: VALIDATE_OUTPUT_TOOL,
+					description:
+						"Parses and validates a subagent's text output against a JSON Schema string (ideal for Code Mode fan-out loops over `pi__subagents__tools__spawn`). Returns parsed JSON when valid or exact errors plus a ready-to-send repair prompt.",
+					parameters: obj({
+						output: described(str({ max: 200_000 }), "Raw final text returned by the subagent."),
+						schemaJson: described(str({ min: 2, max: 32_000 }), "JSON Schema string the output must satisfy."),
+					}),
+					structuredOutputSchema: obj({
+						valid: bool(),
+						dataJson: union([str(), nul()]),
+						errors: arr(str()),
+						repairPrompt: union([str(), nul()]),
+					}),
+					replay: "safe",
+					execute: async ({ output, schemaJson }) => {
+						const schema = JSON.parse(schemaJson) as Record<string, unknown>;
+						const parsed = extractJsonValue(output);
+						if (!parsed.ok) {
+							const errors = [parsed.error];
+							return answered({
+								valid: false,
+								dataJson: null,
+								errors,
+								repairPrompt: `Your previous response did not match the required JSON Schema:\n- ${parsed.error}\n\nReturn ONLY a valid JSON value matching the schema.`,
+							});
+						}
+						const errors = validateJsonSchema(parsed.value, schema);
+						if (errors.length > 0) {
+							return answered({
+								valid: false,
+								dataJson: null,
+								errors,
+								repairPrompt: `Your previous response did not match the required JSON Schema:\n${errors.map((e) => `- ${e}`).join("\n")}\n\nReturn ONLY a valid JSON value matching the schema.`,
+							});
+						}
+						return answered({
+							valid: true,
+							dataJson: JSON.stringify(parsed.value),
+							errors: [],
+							repairPrompt: null,
 						});
 					},
 				}),
@@ -193,12 +253,12 @@ export default defineFacet((_host, self) => {
 				tool: defineTool({
 					name: WT_CREATE_TOOL,
 					description:
-						"Creates an isolated git branch and worktree outside the primary checkout (requires a clean checkout). Pass the returned `path` as a subagent's `location.folder`.",
+						"Creates an isolated git branch and worktree outside the primary checkout (snapshots uncommitted edits into the worktree baseline on a dirty checkout). Pass the returned `path` as a subagent's `location.folder`.",
 					parameters: obj({
 						name: described(str({ min: 1, max: 60 }), "Short label for the worktree and branch."),
 						baseRef: opt(described(str({ min: 1, max: 200 }), "Git ref to branch from (default: HEAD).")),
 					}),
-					structuredOutputSchema: obj({ path: str(), branch: str(), baseCommit: str() }),
+					structuredOutputSchema: obj({ path: str(), branch: str(), baseCommit: str(), fromDirtySource: bool() }),
 					scope: "main",
 					subject: ({ name }) => ({ name }),
 					execute: async ({ name, baseRef }, api, context) => {

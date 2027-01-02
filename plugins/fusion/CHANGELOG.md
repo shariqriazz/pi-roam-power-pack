@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0]
+
+- Support dirty-repo worktree isolation: `worktree_create` snapshots uncommitted tracked changes and non-ignored untracked files into a baseline commit inside the isolated worktree without modifying the primary checkout, and `worktree_inspect` / `worktree_apply` measure only child changes relative to that baseline.
+- Add optional `schemaJson` parameter on `resolve_profile` and a new `validate_output` Code Mode tool for JSON Schema-checked subagent fan-out and repair loops.
+
 ## [0.2.1]
 
 - Version bump to match workspace release.

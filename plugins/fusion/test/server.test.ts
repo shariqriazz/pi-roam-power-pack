@@ -14,6 +14,7 @@ import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roa
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 import { BUILTIN_PROFILES, FusionConfigKind } from "../contract.ts";
 import { fusionPlugin } from "../plugin.ts";
+import { extractJsonValue, validateJsonSchema } from "../schema.ts";
 import fusionServer from "../server.ts";
 import { renderFusionPrompt } from "../worker.ts";
 import { applyWorktreeChanges, createIsolatedWorktree, discardWorktree, inspectWorktree } from "../worktrees.ts";
@@ -98,9 +99,28 @@ describe("powerpack.fusion git worktree isolation", () => {
 
 			const env = new NodeExecutionEnv({ cwd: dir });
 
-			// Dirty checkout is rejected.
-			writeFileSync(join(dir, "app.txt"), "dirty\n");
-			await assert.rejects(createIsolatedWorktree(env, "worker-a", undefined, context), /dirty checkout/);
+			// Dirty checkout snapshots uncommitted tracked + untracked changes without touching the primary checkout.
+			writeFileSync(join(dir, "app.txt"), "user-dirty\n");
+			writeFileSync(join(dir, "notes.txt"), "user-untracked\n");
+			const dirtyWt = await createIsolatedWorktree(env, "worker-dirty", undefined, context);
+			assert.equal(dirtyWt.fromDirtySource, true);
+			assert.equal(readFileSync(join(dirtyWt.path, "app.txt"), "utf8"), "user-dirty\n");
+			assert.equal(readFileSync(join(dirtyWt.path, "notes.txt"), "utf8"), "user-untracked\n");
+			const dirtyInspect0 = await inspectWorktree(env, dirtyWt.path, context);
+			assert.equal(dirtyInspect0.commitsAhead, 0);
+			assert.equal(dirtyInspect0.diffStat, "");
+			writeFileSync(join(dirtyWt.path, "child-added.txt"), "from dirty child\n");
+			await assert.rejects(
+				applyWorktreeChanges(env, dirtyWt.path, "merge", context),
+				/cannot merge a worktree branched from a dirty snapshot/,
+			);
+			const dirtyPatch = await applyWorktreeChanges(env, dirtyWt.path, "patch", context);
+			assert.equal(dirtyPatch.applied, true);
+			assert.equal(readFileSync(join(dir, "child-added.txt"), "utf8"), "from dirty child\n");
+			assert.equal(readFileSync(join(dir, "app.txt"), "utf8"), "user-dirty\n");
+			await discardWorktree(env, dirtyWt.path, true, context);
+			rmSync(join(dir, "notes.txt"), { force: true });
+			rmSync(join(dir, "child-added.txt"), { force: true });
 			writeFileSync(join(dir, "app.txt"), "hello\n\n");
 
 			// Reject flag injection in baseRef.
@@ -147,5 +167,25 @@ describe("powerpack.fusion git worktree isolation", () => {
 			rmSync(dir, { recursive: true, force: true });
 			rmSync(otherWt, { recursive: true, force: true });
 		}
+	});
+
+	it("validates structured JSON subagent outputs against a JSON Schema", () => {
+		const extracted = extractJsonValue('```json\n{"status":"ok","items":["a","b"]}\n```');
+		assert.equal(extracted.ok, true);
+		if (!extracted.ok) return;
+		const schema = {
+			type: "object",
+			required: ["status", "items"],
+			additionalProperties: false,
+			properties: {
+				status: { enum: ["ok", "fail"] },
+				items: { type: "array", items: { type: "string", minLength: 1 } },
+			},
+		};
+		assert.deepEqual(validateJsonSchema(extracted.value, schema), []);
+		const errs = validateJsonSchema({ status: "bad", items: [""], extra: true }, schema);
+		assert.ok(errs.some((e) => e.includes("must be one of")));
+		assert.ok(errs.some((e) => e.includes("minLength")));
+		assert.ok(errs.some((e) => e.includes('unexpected property "extra"')));
 	});
 });

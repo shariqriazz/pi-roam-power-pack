@@ -8,6 +8,7 @@ export type WorktreeCreated = {
 	readonly path: string;
 	readonly branch: string;
 	readonly baseCommit: string;
+	readonly fromDirtySource: boolean;
 };
 
 export type WorktreeInspection = {
@@ -95,7 +96,72 @@ async function listRegisteredWorktrees(
 	return results;
 }
 
-/** Creates an isolated git worktree + branch outside the primary working tree after verifying a clean checkout. */
+async function readBranchMeta(
+	env: ExecutionEnv,
+	repoRoot: string,
+	branch: string,
+	context: Context,
+): Promise<{ readonly baseCommit?: string; readonly fromDirtySource: boolean }> {
+	const [base, dirty] = await Promise.all([
+		runGit(env, ["config", "--local", "--get", `branch.${branch}.fusionBaseCommit`], context, { cwd: repoRoot }),
+		runGit(env, ["config", "--local", "--get", `branch.${branch}.fusionDirtySource`], context, { cwd: repoRoot }),
+	]);
+	return {
+		baseCommit: base.exitCode === 0 && base.stdout !== "" ? base.stdout : undefined,
+		fromDirtySource: dirty.exitCode === 0 && dirty.stdout === "true",
+	};
+}
+
+async function copyDirtySnapshot(
+	env: ExecutionEnv,
+	repoRoot: string,
+	worktreePath: string,
+	context: Context,
+): Promise<void> {
+	const diff = await runGit(env, ["diff", "--binary", "HEAD"], context, { cwd: repoRoot, rawStdout: true });
+	if (diff.exitCode !== 0) throw new Error(`fusion: git diff HEAD failed: ${diff.stderr}`);
+	if (diff.stdout !== "") {
+		const tmpCreated = await env.createTempFile({ prefix: "pi-dirty-base-", suffix: ".patch" }, context);
+		if (!tmpCreated.ok) throw new Error(`fusion: could not create temp patch file: ${tmpCreated.error.message}`);
+		const tmpPatch = tmpCreated.value;
+		try {
+			const written = await env.writeFile(tmpPatch, diff.stdout, context);
+			if (!written.ok) throw new Error(`fusion: could not write dirty snapshot patch: ${written.error.message}`);
+			const applied = await runGit(env, ["apply", "--whitespace=nowarn", "--", tmpPatch], context, {
+				cwd: worktreePath,
+			});
+			if (applied.exitCode !== 0) {
+				throw new Error(`fusion: git apply dirty snapshot failed: ${applied.stderr}`);
+			}
+		} finally {
+			await env.remove(tmpPatch, { force: true }, BACKGROUND_CONTEXT).catch(() => {});
+		}
+	}
+
+	// Copy non-ignored untracked files using ExecutionEnv so both local and remote SSH machines work identically.
+	const untracked = await runGit(env, ["ls-files", "--others", "--exclude-standard", "-z"], context, {
+		cwd: repoRoot,
+		rawStdout: true,
+	});
+	if (untracked.exitCode !== 0) {
+		throw new Error(`fusion: git ls-files --others failed: ${untracked.stderr}`);
+	}
+	for (const rel of untracked.stdout.split("\0")) {
+		if (rel === "") continue;
+		const src = `${repoRoot}/${rel}`;
+		const dst = `${worktreePath}/${rel}`;
+		const parentSlash = dst.lastIndexOf("/");
+		if (parentSlash > 0) {
+			await env.exec(["mkdir", "-p", "--", dst.slice(0, parentSlash)], {}, context);
+		}
+		const copied = await env.exec(["cp", "-P", "-p", "--", src, dst], {}, context);
+		if (!copied.ok || copied.value.exitCode !== 0) {
+			throw new Error(`fusion: failed to copy untracked file ${rel} into worktree`);
+		}
+	}
+}
+
+/** Creates an isolated git worktree + branch outside the primary working tree, snapshotting dirty edits when branching from HEAD. */
 export async function createIsolatedWorktree(
 	env: ExecutionEnv,
 	name: string,
@@ -106,18 +172,19 @@ export async function createIsolatedWorktree(
 	if (top.exitCode !== 0 || top.stdout === "") {
 		throw new Error(`fusion: current folder is not a git repository (${top.stderr || "rev-parse failed"})`);
 	}
-	const status = await runGit(env, ["status", "--porcelain"], context, { cwd: top.stdout });
+	const status = await runGit(env, ["status", "--porcelain", "--untracked-files=all"], context, { cwd: top.stdout });
 	if (status.exitCode !== 0) {
 		throw new Error(`fusion: git status failed: ${status.stderr || "unknown error"}`);
-	}
-	if (status.stdout !== "") {
-		throw new Error(
-			"fusion: cannot create an isolated worktree from a dirty checkout. Commit or stash changes first so the subagent does not get stale code.",
-		);
 	}
 	const targetRef = baseRef?.trim() || "HEAD";
 	if (targetRef.startsWith("-")) {
 		throw new Error(`fusion: invalid base ref ${targetRef}`);
+	}
+	const isDirty = status.stdout !== "";
+	if (isDirty && targetRef !== "HEAD") {
+		throw new Error(
+			"fusion: cannot snapshot uncommitted edits onto a non-HEAD baseRef. Omit baseRef (or use HEAD) on a dirty checkout, or commit/stash first.",
+		);
 	}
 	const commit = await runGit(env, ["rev-parse", "--verify", "--end-of-options", `${targetRef}^{commit}`], context, {
 		cwd: top.stdout,
@@ -143,10 +210,62 @@ export async function createIsolatedWorktree(
 		await env.remove(parentDir.value, { recursive: true, force: true }, BACKGROUND_CONTEXT).catch(() => {});
 		throw new Error(`fusion: git worktree add failed: ${added.stderr || added.stdout}`);
 	}
-	return { path: worktreePath, branch, baseCommit: commit.stdout };
+
+	let baseCommit = commit.stdout;
+	let fromDirtySource = false;
+	if (isDirty) {
+		try {
+			await copyDirtySnapshot(env, top.stdout, worktreePath, context);
+			const snapStatus = await runGit(env, ["status", "--porcelain"], context, { cwd: worktreePath });
+			if (snapStatus.exitCode === 0 && snapStatus.stdout !== "") {
+				const staged = await runGit(env, ["add", "-A", "--", "."], context, { cwd: worktreePath });
+				if (staged.exitCode !== 0) throw new Error(`fusion: git add dirty snapshot failed: ${staged.stderr}`);
+				const committed = await runGit(
+					env,
+					[
+						"-c",
+						"user.name=Pi Fusion",
+						"-c",
+						"user.email=pi-fusion@localhost",
+						"commit",
+						"-m",
+						"Snapshot dirty workspace base",
+					],
+					context,
+					{ cwd: worktreePath },
+				);
+				if (committed.exitCode !== 0) {
+					throw new Error(`fusion: git commit dirty snapshot failed: ${committed.stderr}`);
+				}
+				const snapHead = await runGit(env, ["rev-parse", "HEAD"], context, { cwd: worktreePath });
+				if (snapHead.exitCode !== 0 || snapHead.stdout === "") {
+					throw new Error(`fusion: could not read snapshot commit: ${snapHead.stderr}`);
+				}
+				baseCommit = snapHead.stdout;
+				fromDirtySource = true;
+			}
+		} catch (error) {
+			await runGit(env, ["worktree", "remove", "--force", "--", worktreePath], BACKGROUND_CONTEXT, {
+				cwd: top.stdout,
+			}).catch(() => {});
+			await runGit(env, ["branch", "-D", "--", branch], BACKGROUND_CONTEXT, { cwd: top.stdout }).catch(() => {});
+			await env.remove(parentDir.value, { recursive: true, force: true }, BACKGROUND_CONTEXT).catch(() => {});
+			throw error;
+		}
+	}
+
+	await runGit(env, ["config", "--local", `branch.${branch}.fusionBaseCommit`, baseCommit], context, {
+		cwd: top.stdout,
+	});
+	if (fromDirtySource) {
+		await runGit(env, ["config", "--local", `branch.${branch}.fusionDirtySource`, "true"], context, {
+			cwd: top.stdout,
+		});
+	}
+	return { path: worktreePath, branch, baseCommit, fromDirtySource };
 }
 
-/** Inspects status, commits ahead, and diff stat of an isolated worktree relative to the primary checkout's HEAD. */
+/** Inspects status, commits ahead, and diff stat of an isolated worktree relative to its baseline commit. */
 export async function inspectWorktree(
 	env: ExecutionEnv,
 	worktreePath: string,
@@ -155,7 +274,14 @@ export async function inspectWorktree(
 	const branch = await runGit(env, ["rev-parse", "--abbrev-ref", "HEAD"], context, { cwd: worktreePath });
 	if (branch.exitCode !== 0) throw new Error(`fusion: not a valid worktree at ${worktreePath}: ${branch.stderr}`);
 	const status = await runGit(env, ["status", "--short"], context, { cwd: worktreePath });
-	const baseSha = await runGit(env, ["rev-parse", "HEAD"], context);
+	const top = await runGit(env, ["rev-parse", "--show-toplevel"], context);
+	const meta =
+		top.exitCode === 0 && top.stdout !== "" && branch.stdout !== "" && branch.stdout !== "HEAD"
+			? await readBranchMeta(env, top.stdout, branch.stdout, context)
+			: { baseCommit: undefined, fromDirtySource: false };
+	const baseSha = meta.baseCommit
+		? { exitCode: 0, stdout: meta.baseCommit }
+		: await runGit(env, ["rev-parse", "HEAD"], context);
 	const baseRef = baseSha.exitCode === 0 && baseSha.stdout !== "" ? baseSha.stdout : "HEAD";
 	const count = await runGit(env, ["rev-list", "--count", `${baseRef}..HEAD`], context, { cwd: worktreePath });
 	const commitsAhead = Number.parseInt(count.stdout, 10) || 0;
@@ -186,9 +312,20 @@ export async function applyWorktreeChanges(
 	if (wtCommit.exitCode !== 0 || wtCommit.stdout === "") {
 		throw new Error(`fusion: invalid worktree at ${worktreePath}: ${wtCommit.stderr}`);
 	}
+	const wtBranch = await runGit(env, ["rev-parse", "--abbrev-ref", "HEAD"], context, { cwd: worktreePath });
+	const meta =
+		wtBranch.exitCode === 0 && wtBranch.stdout !== "" && wtBranch.stdout !== "HEAD"
+			? await readBranchMeta(env, top.stdout, wtBranch.stdout, context)
+			: { baseCommit: undefined, fromDirtySource: false };
+	const baseRef = meta.baseCommit ?? head.stdout;
 
 	if (mode === "merge" || mode === "cherry-pick") {
-		const ahead = await runGit(env, ["rev-list", "--count", `${head.stdout}..${wtCommit.stdout}`], context, {
+		if (mode === "merge" && meta.fromDirtySource) {
+			throw new Error(
+				"fusion: cannot merge a worktree branched from a dirty snapshot because it would include the synthetic snapshot commit. Use `patch` or `cherry-pick` mode instead.",
+			);
+		}
+		const ahead = await runGit(env, ["rev-list", "--count", `${baseRef}..${wtCommit.stdout}`], context, {
 			cwd: top.stdout,
 		});
 		const count = Number.parseInt(ahead.stdout, 10) || 0;
@@ -196,7 +333,7 @@ export async function applyWorktreeChanges(
 			return {
 				applied: false,
 				summary:
-					"No commits ahead of primary HEAD to apply. Commit changes in the worktree first or use `patch` mode.",
+					"No commits ahead of the worktree baseline to apply. Commit changes in the worktree first or use `patch` mode.",
 			};
 		}
 
@@ -212,7 +349,7 @@ export async function applyWorktreeChanges(
 			return { applied: true, summary: merged.stdout || `Merged ${count} commit(s) from ${worktreePath}.` };
 		}
 
-		const range = `${head.stdout}..${wtCommit.stdout}`;
+		const range = `${baseRef}..${wtCommit.stdout}`;
 		const picked = await runGit(env, ["cherry-pick", range], context, { cwd: top.stdout });
 		if (picked.exitCode !== 0) {
 			const aborted = await runGit(env, ["cherry-pick", "--abort"], BACKGROUND_CONTEXT, { cwd: top.stdout }).catch(
@@ -226,7 +363,7 @@ export async function applyWorktreeChanges(
 
 	// Patch mode: intent-to-add untracked files in the worktree so new files and binary payloads are preserved intact.
 	await runGit(env, ["add", "-N", "."], context, { cwd: worktreePath });
-	const patch = await runGit(env, ["diff", "--binary", head.stdout], context, { cwd: worktreePath, rawStdout: true });
+	const patch = await runGit(env, ["diff", "--binary", baseRef], context, { cwd: worktreePath, rawStdout: true });
 	if (patch.stdout.trim() === "") return { applied: false, summary: "No diff to apply." };
 
 	const tmpCreated = await env.createTempFile({ prefix: "pi-apply-", suffix: ".patch" }, context);

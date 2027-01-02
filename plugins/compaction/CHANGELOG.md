@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.0]
+
+- Extract commit SHAs and IPv4 addresses alongside file paths, tickets, and URLs as protected identifiers, and deterministically append any identifiers still dropped after repair under `### Retained identifiers`.
+
 ## [0.2.1]
 
 - Keep long user messages whole whenever they fit `maxUserMessageTokens`, binary-searching the largest per-message cap (500-char floor) when over budget so short messages remain untouched.

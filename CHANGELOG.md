@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0]
+
+- `powerpack.fusion`: support dirty-repo worktree isolation (`worktree_create` snapshots uncommitted tracked changes and non-ignored untracked files into the isolated worktree's baseline without modifying the primary checkout, so `worktree_inspect` and `worktree_apply` operate only on the child's own edits and `merge` refuses dirty snapshots cleanly); add optional `schemaJson` on `resolve_profile` plus `validate_output` for JSON Schema-validated Code Mode subagent fan-out loops.
+- `powerpack.compaction`: extract commit SHAs and IPv4 addresses as protected identifiers and deterministically append any still-dropped identifiers under `### Retained identifiers` after repair.
+
 ## [0.2.1]
 
 - `powerpack.compaction`: keep long user messages whole whenever they fit `maxUserMessageTokens` and binary-search the largest per-message cap when over budget (500-char floor) so only the longest messages shrink; resolve closing `</user-messages>` from the end so quoted tags in prose cannot hide the real block; exclude injected wrapper blocks (`<skill>`, `<paseo-system>`, `<chat-history-summary>`, `<subagent_instructions>`) from protected identifier extraction.

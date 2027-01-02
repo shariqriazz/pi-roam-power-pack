@@ -25,9 +25,9 @@ pi-roam plugin install git:https://github.com/shariqriazz/pi-roam-power-pack
 | [Web fetch](plugins/webfetch/README.md) | `powerpack.webfetch` | SSRF-safe HTTP/HTTPS fetching with DNS-pinned sockets, redirect-scoped cookies, and HTML-to-Markdown conversion. | On |
 | [Firecrawl web](plugins/firecrawl/README.md) | `powerpack.firecrawl` | Direct Firecrawl v2 web search, JS-rendered scraping, and developer search with encrypted vault key custody. | On (tools appear once a key is saved) |
 | [Task list](plugins/tasks/README.md) | `powerpack.tasks` | Chord-backed collaborative task checklist with **Tasks** side pane, header counter, ⌘K command, and compaction resilience. | On |
-| [Smart compaction](plugins/compaction/README.md) | `powerpack.compaction` | Verified six-section context checkpoints via `CompactionTask`, touched-file tracking, and per-workspace thresholds. | On |
+| [Smart compaction](plugins/compaction/README.md) | `powerpack.compaction` | Verified six-section context checkpoints via `CompactionTask` (with background pre-compaction, retained identifiers, carried `<user-messages>`, touched-file tracking, and per-workspace thresholds). | On |
 | [Media understanding](plugins/media/README.md) | `powerpack.media` | Image region zoom with view caps plus helper-model `ask-image`, `ask-video`, and `ask-audio` tools over `ExecutionEnv`. | On (all 4 tools start off) |
-| [Fusion orchestration](plugins/fusion/README.md) | `powerpack.fusion` | Role profiles, model tiers (`light`, `medium`, `heavy`), opt-in Fusion mode, and git worktree isolation over `pi.subagents`. | On (Fusion mode off) |
+| [Fusion orchestration](plugins/fusion/README.md) | `powerpack.fusion` | Role profiles, model tiers (`light`, `medium`, `heavy`), opt-in Fusion mode, schema-validated Code Mode subagent helpers, and dirty-repo git worktree isolation over `pi.subagents`. | On (Fusion mode off) |
 
 Toggle any plugin from **Plugins** in Pi Roam or via `pi-roam plugin off <id>` / `pi-roam plugin on <id>`. Update or remove with `pi-roam plugin update npm:pi-roam-power-pack` and `pi-roam plugin remove npm:pi-roam-power-pack`.
 

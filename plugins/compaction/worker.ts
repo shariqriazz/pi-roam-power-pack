@@ -136,7 +136,13 @@ export default defineFacet((_host, self) => {
 				}
 				return {
 					kind: "summary",
-					summary: appendDeterministicMetadata(repaired, touchedFiles, userMessages, userMessageBudget),
+					summary: appendDeterministicMetadata(
+						repaired,
+						touchedFiles,
+						userMessages,
+						userMessageBudget,
+						secondCheck.missingIdentifiers,
+					),
 				};
 			},
 		});

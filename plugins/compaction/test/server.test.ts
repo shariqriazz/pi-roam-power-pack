@@ -251,5 +251,14 @@ describe("powerpack.compaction checkpoint helpers", () => {
 		assert.ok(!wrappedIds.includes("SKILL-99"));
 		assert.ok(!wrappedIds.includes("https://skill.example.com/ref"));
 		assert.ok(!wrappedIds.includes("https://paseo.example.com/sys"));
+
+		// Commit SHAs and IPv4s are extracted and dropped identifiers are appended deterministically.
+		const shaAndIpIds = extractProtectedIdentifiers([
+			{ role: "user", content: "Check commit 9f3c2a1b and host 10.20.30.40", timestamp: 1 },
+		]);
+		assert.ok(shaAndIpIds.includes("9f3c2a1b"));
+		assert.ok(shaAndIpIds.includes("10.20.30.40"));
+		const retained = appendDeterministicMetadata("## Goal\nDone.", [], [], 6_000, ["9f3c2a1b", "10.20.30.40"]);
+		assert.match(retained, /### Retained identifiers\n- `9f3c2a1b`\n- `10\.20\.30\.40`/);
 	});
 });

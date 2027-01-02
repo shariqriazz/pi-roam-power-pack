@@ -24,8 +24,14 @@ const MAX_REPAIR_TRANSCRIPT_CHARS = 40_000;
 const PATH_REGEX = /(?:^|[\s`"'(])((?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,10})(?=$|[\s`"'),:;])/g;
 const TICKET_REGEX = /\b([A-Z]{2,8}-\d{1,6})\b/g;
 const URL_REGEX = /\b(https?:\/\/[^\s"'<>)]{4,120})\b/g;
+const SHA_REGEX = /\b([0-9a-f]{7,40})\b/g;
+const IPV4_REGEX = /\b((?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3})\b/g;
 // Standards/encoding prefixes that look like `TICKET_REGEX` (`[A-Z]{2,8}-\d+`) but aren't real ticket IDs.
 const NOISY_TOKEN_PREFIXES = ["UTF-", "SHA-", "ISO-", "HTTP-", "TLS-", "ES-", "MD-", "AES-", "RSA-", "RFC-"];
+
+function isLikelyCommitSha(token: string): boolean {
+	return /[a-f]/.test(token) && /\d/.test(token);
+}
 
 type ExtractedBlock = {
 	readonly role: string;
@@ -108,12 +114,17 @@ export function prepareSegment(
 				: block.text;
 		if (!idText) continue;
 		const weight = block.isToolResult ? 1 : 3;
-		for (const regex of [PATH_REGEX, TICKET_REGEX, URL_REGEX]) {
+		for (const regex of [PATH_REGEX, TICKET_REGEX, URL_REGEX, IPV4_REGEX]) {
 			regex.lastIndex = 0;
 			for (const match of idText.matchAll(regex)) {
 				const hit = match[1];
 				if (hit !== undefined) bump(hit, weight);
 			}
+		}
+		SHA_REGEX.lastIndex = 0;
+		for (const match of idText.matchAll(SHA_REGEX)) {
+			const hit = match[1];
+			if (hit !== undefined && isLikelyCommitSha(hit)) bump(hit, weight);
 		}
 	}
 
@@ -223,14 +234,19 @@ export function buildRepairPrompt(draft: string, validation: ValidationResult, t
 	);
 }
 
-/** Appends carried `<user-messages>` and deterministic file metadata after the model-written summary. */
+/** Appends carried `<user-messages>`, retained dropped identifiers, and deterministic file metadata after the model-written summary. */
 export function appendDeterministicMetadata(
 	summary: string,
 	touchedFiles: readonly string[],
 	userMessages: readonly string[] = [],
 	maxUserMessageTokens = DEFAULT_MAX_USER_MESSAGE_TOKENS,
+	missingIdentifiers: readonly string[] = [],
 ): string {
 	let result = stripAppendedUserMessages(summary).trim();
+	const retained = missingIdentifiers.filter((id) => !result.includes(id));
+	if (retained.length > 0) {
+		result = `${result}\n\n### Retained identifiers\n${retained.map((id) => `- \`${id}\``).join("\n")}`;
+	}
 	const userBlock = formatUserMessages(userMessages, maxUserMessageTokens);
 	if (userBlock !== "") result = `${result}${userBlock}`;
 	if (touchedFiles.length === 0) return result;

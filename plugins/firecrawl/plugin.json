@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "powerpack.firecrawl",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"title": "Firecrawl web",
 	"description": "Direct Firecrawl v2 web search, JavaScript-rendered scraping, and developer index search with encrypted key storage and no CLI dependency.",
 	"icon": "search",
